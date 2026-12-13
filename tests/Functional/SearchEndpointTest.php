@@ -136,7 +136,7 @@ final class SearchEndpointTest extends TestCase
         self::assertSame('{"error":"rate_limited"}', $client->getResponse()->getContent());
         self::assertStringContainsString('no-store, private', (string) $client->getResponse()->headers->get('Cache-Control'));
 
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
         $client = $this->client(['rate_limit' => ['enabled' => false]]);
         $client->loginUser(new InMemoryUser('alice', 'x', ['ROLE_USER']));
         for ($i = 0; $i < 40; ++$i) {

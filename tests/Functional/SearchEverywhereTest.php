@@ -250,7 +250,7 @@ final class SearchEverywhereTest extends TestCase
         $client->request(Request::METHOD_POST, '/search/recent', [], [], [], '{}');
         self::assertSame(403, $client->getResponse()->getStatusCode());
 
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
         $this->kernel = new TestKernel();
         $this->kernel->boot();
         $plain = $this->kernel->getContainer()->get('test.client');

@@ -222,7 +222,7 @@ final class SearchPartialTest extends TestCase
         $crawler = $client->request(Request::METHOD_GET, '/page');
         self::assertSame('/build/search-popover.css', $this->config($crawler)['popoverCss']);
         self::assertCount(0, $crawler->filter('link'));
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
 
         $client = $this->client(['assets' => ['popover_stylesheet' => false]]);
         $client->loginUser(new InMemoryUser('alice', 'x', ['ROLE_USER']));

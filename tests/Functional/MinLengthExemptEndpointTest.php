@@ -105,7 +105,7 @@ final class MinLengthExemptEndpointTest extends TestCase
         $client->request(Request::METHOD_GET, '/search?q=%237');
         self::assertSame(401, $client->getResponse()->getStatusCode());
 
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
         $client = $this->signedIn([...self::EXEMPT, 'role' => 'ROLE_ADMIN']);
         $client->request(Request::METHOD_GET, '/search?q=%237');
         self::assertSame(403, $client->getResponse()->getStatusCode());
@@ -115,7 +115,7 @@ final class MinLengthExemptEndpointTest extends TestCase
     {
         self::assertSame(['^#\d+$'], $this->browserConfig(self::EXEMPT)['minLengthExemptPatterns'] ?? null);
 
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
         $default = $this->browserConfig([]);
         self::assertArrayNotHasKey('minLengthExemptPatterns', $default, 'absent, not empty: the attribute stays byte-identical');
         self::assertSame(['url', 'minLength', 'maxLength', 'debounceMs', 'shortcuts', 'scope', 'actions', 'recent', 'assets', 'popoverCss', 'labels'], array_keys($default));
@@ -124,7 +124,7 @@ final class MinLengthExemptEndpointTest extends TestCase
     public function testAKeyedMapReachesTheBrowserAsAList(): void
     {
         self::assertSame(['^#\d+$', '^T\d+$'], $this->browserConfig(['min_length' => 3, 'min_length_exempt_patterns' => ['issue' => '^#\d+$', 'task' => '^T\d+$']])['minLengthExemptPatterns'] ?? null);
-        $this->kernel?->shutdown();
+        $this->kernel->shutdown();
         $client = $this->signedIn(['min_length' => 3, 'min_length_exempt_patterns' => ['issue' => '^#\d+$']]);
         self::assertSame(['number'], array_column($this->json($client, '/search?q=%237')['groups'], 'key'));
     }
