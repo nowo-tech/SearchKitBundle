@@ -105,7 +105,7 @@ final class ToggleIconTemplateTest extends TestCase
                 . ' {44}$~s',
                 $match[1],
             ), 'got: ' . $match[1]);
-            $this->kernel?->shutdown();
+            $this->kernel->shutdown();
         }
     }
 
