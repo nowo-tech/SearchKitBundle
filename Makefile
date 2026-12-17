@@ -11,7 +11,7 @@ SERVICE_PHP = php
 BUNDLE_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 export DOCKER_CONFIG := $(BUNDLE_ROOT)/.docker
 
-.PHONY: help ensure-up up down down-dev build shell install assets assets-test test-ts test test-coverage \
+.PHONY: help db-up ensure-up up down down-dev build shell install assets assets-test test-ts test test-coverage \
 	check-twig-extra test-with-db test-coverage-with-db coverage-check test-coverage-100 cs-check cs-fix \
 	rector rector-dry phpstan validate-phpdoc qa release-check release-check-demos demo-smoke composer-sync \
 	clean update update-deps validate validate-translations setup-hooks check-no-cursor-coauthor check-open-prs \
@@ -94,7 +94,7 @@ up:
 	@$(MAKE) ensure-up
 
 down:
-	@$(COMPOSE) down
+	@$(COMPOSE) --profile db down
 
 down-dev: down
 
@@ -122,7 +122,17 @@ assets-test: test-ts
 test: ensure-up
 	@$(COMPOSE) exec -T $(SERVICE_PHP) composer test
 
-test-with-db: test
+# REQ-TEST-005: the `database` group (entity search on real servers) against the mysql and postgres services of the root
+# docker-compose.yml (profile `db`), like the CI database matrix; `make down` stops them too.
+SEARCH_KIT_MYSQL_URL := mysql://root:root@mysql:3306/searchkit?serverVersion=8.4.0
+SEARCH_KIT_PGSQL_URL := postgresql://postgres:root@postgres:5432/searchkit?serverVersion=16
+
+db-up: ensure-up
+	@$(COMPOSE) --profile db up -d --wait mysql postgres
+
+test-with-db: db-up
+	@$(COMPOSE) exec -T -e SEARCH_KIT_TEST_DATABASE_URL='$(SEARCH_KIT_MYSQL_URL)' $(SERVICE_PHP) vendor/bin/phpunit --group database --no-coverage --fail-on-skipped
+	@$(COMPOSE) exec -T -e SEARCH_KIT_TEST_DATABASE_URL='$(SEARCH_KIT_PGSQL_URL)' $(SERVICE_PHP) vendor/bin/phpunit --group database --no-coverage --fail-on-skipped
 
 test-coverage: ensure-up
 	@$(COMPOSE) exec -T $(SERVICE_PHP) composer test-coverage | tee coverage-php.txt
@@ -141,7 +151,9 @@ test-coverage-100: ensure-up
 	@$(COMPOSE) exec -T $(SERVICE_PHP) composer test-coverage | tee coverage-php.txt
 	@./.scripts/coverage-fail-under.sh coverage-php.txt 100
 
-test-coverage-with-db: test-coverage
+test-coverage-with-db: db-up
+	@$(COMPOSE) exec -T -e SEARCH_KIT_TEST_DATABASE_URL='$(SEARCH_KIT_MYSQL_URL)' $(SERVICE_PHP) vendor/bin/phpunit --group database --coverage-text --fail-on-skipped
+	@$(COMPOSE) exec -T -e SEARCH_KIT_TEST_DATABASE_URL='$(SEARCH_KIT_PGSQL_URL)' $(SERVICE_PHP) vendor/bin/phpunit --group database --coverage-text --fail-on-skipped
 
 cs-check: ensure-up
 	@$(COMPOSE) exec -T $(SERVICE_PHP) composer cs-check
