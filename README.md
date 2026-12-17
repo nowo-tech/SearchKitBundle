@@ -128,9 +128,6 @@ and `make -C demo/symfony8 demo-screenshots` (see [docs/CONTRIBUTING.md](docs/CO
 - [Installation](docs/INSTALLATION.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Usage](docs/USAGE.md)
-  - [Write a provider (1.9.0)](docs/PROVIDERS.md)
-  - [Standard Symfony host](docs/USAGE.md#standard-symfony-host)
-  - [DDD / hexagonal host](docs/USAGE.md#using-it-from-a-ddd--hexagonal-application)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Changelog](docs/CHANGELOG.md)
@@ -143,6 +140,9 @@ and `make -C demo/symfony8 demo-screenshots` (see [docs/CONTRIBUTING.md](docs/CO
 
 ### Additional documentation
 
+- [Write a provider (1.9.0)](docs/PROVIDERS.md)
+- [Usage: standard Symfony host](docs/USAGE.md#standard-symfony-host)
+- [Usage: DDD / hexagonal host](docs/USAGE.md#using-it-from-a-ddd--hexagonal-application)
 - [Templates (UiKit page contract)](docs/TEMPLATES.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [PSR evaluation](docs/PSR.md)
@@ -156,14 +156,16 @@ and `make -C demo/symfony8 demo-screenshots` (see [docs/CONTRIBUTING.md](docs/CO
 
 - Tests: PHPUnit (unit, integration, functional), Vitest (TypeScript), Playwright (demo e2e)
 - PHP: 100%
-- TS/JS: 97.82%
+- TS/JS: 96.09%
 - Python: N/A
 
-PHP line coverage: **100%** of includable `src/` (gate **100%**; strict gate `make test-coverage-100`). TypeScript coverage is the minimum of statements / branches / functions / lines (REQ-TEST-009): statements, functions and lines 100%, branches 97.82% (defensive fallbacks); Vitest thresholds 100 / 95 (branches), make gate **≥ 90%**.
+PHP line coverage: **100%** of includable `src/` (gate **100%**; strict gate `make test-coverage-100`). TypeScript coverage is the minimum of statements / branches / functions / lines (REQ-TEST-009): statements, functions and lines 100%, branches 96.09% (defensive fallbacks); Vitest thresholds 100 / 95 (branches), make gate **≥ 90%**.
 
 ```bash
 make test
 make test-coverage
+make test-with-db            # the `database` group on MySQL 8.4 and PostgreSQL 16 (root docker-compose.yml, profile `db`)
+make test-coverage-with-db
 make test-ts
 make qa
 ```

@@ -19,6 +19,36 @@ services:
     networks:
       - search-kit-bundle-network
 
+  # REQ-TEST-005: the servers of the `database` test group (profile `db`, started by `make test-with-db`; the same
+  # versions and credentials as the CI database matrix).
+  mysql:
+    image: mysql:8.4
+    profiles: ["db"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: searchkit
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - search-kit-bundle-network
+
+  postgres:
+    image: postgres:16
+    profiles: ["db"]
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: searchkit
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - search-kit-bundle-network
+
 volumes:
   composer-cache:
     driver: local
