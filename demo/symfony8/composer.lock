@@ -266,7 +266,7 @@
             "dist": {
                 "type": "path",
                 "url": "/var/search-kit-bundle",
-                "reference": "6d3b7eee0fe3353a992293dd4bc48515bce67a88"
+                "reference": "cc123018a29c7847b1a3cd6c92897280c5f83046"
             },
             "require": {
                 "nowo-tech/form-kit-bundle": "^2.17",
@@ -297,7 +297,7 @@
                 "doctrine/dbal": "^4.2",
                 "doctrine/orm": "^3.3",
                 "friendsofphp/php-cs-fixer": "^3.64",
-                "igor-php/igor-php": "^0.9.7 || ^0.10.0 || ^0.11.0 || ^0.12.0",
+                "igor-php/igor-php": "^0.9.7 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0",
                 "nowo-tech/phpstan-frankenphp": "^1.1",
                 "nowo-tech/ui-kit-bundle": "^2.2",
                 "phpstan/phpstan": "^2.1",
@@ -5791,16 +5791,16 @@
         },
         {
             "name": "twig/twig",
-            "version": "v3.31.1",
+            "version": "v3.32.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/twigphp/Twig.git",
-                "reference": "6f6ec372231b53d1d564567a78beb8844cafa132"
+                "reference": "8e37d923b298a6a82023b741ec49db46bf443689"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/twigphp/Twig/zipball/6f6ec372231b53d1d564567a78beb8844cafa132",
-                "reference": "6f6ec372231b53d1d564567a78beb8844cafa132",
+                "url": "https://api.github.com/repos/twigphp/Twig/zipball/8e37d923b298a6a82023b741ec49db46bf443689",
+                "reference": "8e37d923b298a6a82023b741ec49db46bf443689",
                 "shasum": ""
             },
             "require": {
@@ -5855,7 +5855,7 @@
             ],
             "support": {
                 "issues": "https://github.com/twigphp/Twig/issues",
-                "source": "https://github.com/twigphp/Twig/tree/v3.31.1"
+                "source": "https://github.com/twigphp/Twig/tree/v3.32.1"
             },
             "funding": [
                 {
@@ -5867,8 +5867,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T12:48:40+00:00",
-            "published-time": "2026-11-24T12:48:53+00:00"
+            "time": "2026-12-21T07:59:46+00:00",
+            "published-time": "2026-12-21T08:00:16+00:00"
         }
     ],
     "packages-dev": [
