@@ -6,8 +6,6 @@ namespace Nowo\SearchKitBundle\Http;
 
 use Nowo\SearchKitBundle\Model\SearchAccessRequest;
 use Nowo\SearchKitBundle\Model\SearchContext;
-use Nowo\SearchKitBundle\Model\SearchItem;
-use Nowo\SearchKitBundle\Model\SearchReference;
 use Nowo\SearchKitBundle\Model\SearchScope;
 use Nowo\SearchKitBundle\Search\Access\SearchAccess;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,7 +25,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 final readonly class SearchRequestContext
 {
-    /** Longest `from` read (characters). */
+    /** Longest `from` (characters); a longer one names no page. */
     private const int MAX_FROM = 512;
 
     /**
@@ -62,14 +60,16 @@ final readonly class SearchRequestContext
      */
     public function create(Request $request, UserInterface $user): SearchContext
     {
-        $from      = mb_substr($request->query->getString('from'), 0, self::MAX_FROM);
-        $from      = SearchItem::isSafeUrl($from) && str_starts_with($from, '/') ? strtok($from, '?#') : '';
-        $identity  = $user->getUserIdentifier();
-        $reference = $from !== '' ? $this->access?->referenceFor($from, 'page') : null;
-        if (!$reference instanceof SearchReference || !$this->access?->allowsUrl($from, $identity, SearchAccessRequest::KIND_PAGE)) {
+        $from     = $request->query->getString('from');
+        $identity = $user->getUserIdentifier();
+        // One access request: the page the checkers answer for is the page of the context.
+        $page = str_starts_with($from, '/') && mb_strlen($from) <= self::MAX_FROM
+            ? $this->access?->requestForUrl(strtok($from, '?#'), $identity, SearchAccessRequest::KIND_PAGE)
+            : null;
+        if (!$this->access instanceof SearchAccess || !$page instanceof SearchAccessRequest || !$this->access->isAllowed($page)) {
             return new SearchContext($identity, '', null, [], $request->getLocale(), array_values($user->getRoles()));
         }
 
-        return new SearchContext($identity, $from, $reference->route, $reference->routeParameters, $request->getLocale(), array_values($user->getRoles()));
+        return new SearchContext($identity, $this->access->appPath($page->url), $page->route, $page->routeParameters, $request->getLocale(), array_values($user->getRoles()));
     }
 }

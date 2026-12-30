@@ -6,6 +6,7 @@ namespace Nowo\SearchKitBundle\Tests\Unit\Everywhere;
 
 use Nowo\SearchKitBundle\Model\SearchAccessRequest;
 use Nowo\SearchKitBundle\Search\Access\SearchAccess;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -66,5 +67,55 @@ final class AccessTest extends TestCase
         (new SearchAccess([], $router))->referenceFor('/page', 'x');
         self::assertSame($before, $router->getContext());
         self::assertSame('POST', $router->getContext()->getMethod());
+    }
+
+    /**
+     * An application under a base path: the URLs its router generates are the ones that must match.
+     */
+    #[TestWith(['/app'])]
+    #[TestWith(['/index.php'])]
+    #[TestWith(['/app/index.php'])]
+    public function testTheBasePathIsNotPartOfTheRoute(string $base): void
+    {
+        $asked   = null;
+        $checker = Fixtures::checker(static function (SearchAccessRequest $request) use (&$asked): bool {
+            $asked = [$request->url, $request->route, $request->routeParameters];
+
+            return true;
+        });
+        foreach (['GET', 'POST'] as $method) {
+            $router = Fixtures::router($method, $base);
+            $access = new SearchAccess([$checker], $router);
+            $url    = $router->generate('tab', ['id' => 'acme', 'tab' => 'files']);
+            self::assertSame($base . '/projects/acme/tabs/files', $url);
+            self::assertTrue($access->allowsUrl($url, 'alice', SearchAccessRequest::KIND_ACTION));
+            self::assertSame([$url, 'tab', ['id' => 'acme', 'tab' => 'files']], $asked);
+
+            self::assertSame('page', $access->referenceFor('/page', 'pages')?->route, 'a path without the base still matches');
+            self::assertNull($access->referenceFor($base . 'x/page', 'pages'), 'only whole segments are the base');
+            self::assertNull($access->referenceFor($base . '//evil.test/any', 'pages'));
+        }
+        self::assertSame('/page', $access->appPath($base . '/page?x=1#y'));
+        self::assertSame('/', $access->appPath($base));
+        self::assertSame($base . 'x/page', $access->appPath($base . 'x/page'));
+        self::assertSame('/page', (new SearchAccess())->appPath('/page?x=1'));
+    }
+
+    public function testTheBasePathIsRemovedOnce(): void
+    {
+        $access = new SearchAccess([], Fixtures::router('GET', '/app'));
+        self::assertSame('settings', $access->referenceFor('/app/settings/x', 'pages')?->route);
+        self::assertSame('nested', $access->referenceFor('/app/app/settings/x', 'pages')?->route);
+    }
+
+    public function testAPathWithoutItsTrailingSlashGivesTheParametersOfTheRouteOnly(): void
+    {
+        $access = new SearchAccess([], Fixtures::router());
+        foreach (['/folders/7/', '/folders/7'] as $url) {
+            $reference = $access->referenceFor($url, 'pages');
+            self::assertSame(['folder', ['id' => '7']], [$reference?->route, $reference?->routeParameters]);
+        }
+        self::assertSame(['path' => 'a'], $access->referenceFor('/files/a/', 'pages')?->routeParameters);
+        self::assertSame([], $access->referenceFor('/files/a', 'pages')?->routeParameters, 'never the path of the redirect under the name of the parameter');
     }
 }

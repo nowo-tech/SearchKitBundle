@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Nowo\SearchKitBundle\Tests\Unit\Http;
 
 use Nowo\SearchKitBundle\Http\SearchRequestContext;
+use Nowo\SearchKitBundle\Model\SearchAccessRequest;
 use Nowo\SearchKitBundle\Scope\SearchContextFactory;
+use Nowo\SearchKitBundle\Search\Access\SearchAccess;
 use Nowo\SearchKitBundle\Tests\Unit\Everywhere\Fixtures;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\User\InMemoryUser;
+
+use function str_repeat;
 
 /**
  * The context of the JSON endpoints (`from`, client input) next to the one of a rendered page (its own request).
@@ -53,5 +57,40 @@ final class SearchRequestContextTest extends TestCase
         }
         self::assertSame('acme', SearchRequestContext::scope($call));
         self::assertNull(SearchRequestContext::scope(Request::create('/search/actions?scope=a%20b')));
+    }
+
+    /**
+     * The checker is asked once, about the route and the parameters the providers then get.
+     */
+    public function testTheCheckerIsAskedAboutTheVeryPageOfTheContext(): void
+    {
+        $user = new InMemoryUser('alice', 'x', ['ROLE_USER']);
+        foreach ([
+            '/app/settings/profile'     => ['/settings/profile', 'settings'],
+            '/app/app/settings/profile' => ['/app/settings/profile', 'nested'],
+        ] as $from => [$path, $route]) {
+            foreach ([true, false] as $allowed) {
+                $asked   = [];
+                $checker = Fixtures::checker(static function (SearchAccessRequest $request) use (&$asked, $allowed): bool {
+                    $asked[] = [$request->url, $request->route, $request->routeParameters];
+
+                    return $allowed;
+                });
+                $context = (new SearchRequestContext(new SearchAccess([$checker], Fixtures::router('GET', '/app'))))
+                    ->create(Request::create('/search/actions', 'GET', ['from' => $from . '?tab=1']), $user);
+                self::assertSame([[$from, $route, ['section' => 'profile']]], $asked);
+                self::assertSame($allowed ? [$path, $route, ['section' => 'profile']] : ['', null, []], [$context->path, $context->routeName, $context->routeParameters]);
+            }
+        }
+    }
+
+    public function testAnOverLongPageIsNoPage(): void
+    {
+        $user    = new InMemoryUser('alice', 'x', ['ROLE_USER']);
+        $context = new SearchRequestContext(new SearchAccess([Fixtures::checker(static fn (): bool => true)], Fixtures::router()));
+        $longest = '/settings/' . str_repeat('a', 502);
+        self::assertSame($longest, $context->create(Request::create('/search/actions', 'GET', ['from' => $longest]), $user)->path);
+        self::assertSame('', $context->create(Request::create('/search/actions', 'GET', ['from' => $longest . 'a']), $user)->path);
+        self::assertSame('', $context->create(Request::create('/search/actions', 'GET', ['from' => '/settings/x?' . str_repeat('a', 600)]), $user)->path);
     }
 }

@@ -10,6 +10,7 @@ use Nowo\SearchKitBundle\Model\SearchAccessRequest;
 use Nowo\SearchKitBundle\Search\Access\SearchAccess;
 use Psr\Log\AbstractLogger;
 use Stringable;
+use Symfony\Bundle\FrameworkBundle\Routing\RedirectableCompiledUrlMatcher;
 use Symfony\Component\Routing\Loader\ClosureLoader;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
@@ -29,7 +30,7 @@ final class Fixtures
     /**
      * A router with the test routes (`page`, `settings`, `issue`, `tab`, `post_only`).
      */
-    public static function router(string $method = 'GET'): Router
+    public static function router(string $method = 'GET', string $baseUrl = ''): Router
     {
         $routes = new RouteCollection();
         $routes->add('page', new Route('/page'));
@@ -39,7 +40,13 @@ final class Fixtures
         $routes->add('post_only', new Route('/post-only', [], [], [], '', [], ['POST']));
         $routes->add('defaults', new Route('/defaults', ['_controller' => 'x', 'flag' => true, 'list' => ['a']]));
 
-        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, [], new RequestContext('', $method));
+        $routes->add('folder', new Route('/folders/{id}/'));
+        $routes->add('file', new Route('/files/{path}/'));
+        // Its path starts like a base URL: /app/app/settings/x is this route under the base /app.
+        $routes->add('nested', new Route('/app/settings/{section}'));
+        $routes->add('any', new Route('/{rest}/any', [], ['rest' => '.*']));
+
+        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, ['matcher_class' => RedirectableCompiledUrlMatcher::class], new RequestContext($baseUrl, $method));
     }
 
     /**
