@@ -242,6 +242,48 @@ describe('GlobalSearch lazy empty-query actions (1.14)', () => {
     expect(titles()).toEqual(['Host', 'New issue', 'Members']);
   });
 
+  it('fails without a console line on a page that asked for a quiet console', async () => {
+    document.documentElement.dataset.nowoConsole = 'quiet';
+    try {
+      start();
+      shortcut();
+      await actionCalls()[0]?.fail();
+      expect(warn).not.toHaveBeenCalled();
+      key('Escape');
+      toggle().click();
+      expect(actionCalls()).toHaveLength(2);
+    } finally {
+      delete document.documentElement.dataset.nowoConsole;
+    }
+  });
+
+  it.each(['pagehide', 'beforeunload'])('fails without a console line when the person leaves the page (%s)', async (event) => {
+    start();
+    hover();
+    window.dispatchEvent(new Event(event));
+    await actionCalls()[0]?.fail();
+    expect(warn).not.toHaveBeenCalled();
+
+    // Back from the back/forward cache: the next opening asks again, and a failure is reported again.
+    toggle().click();
+    expect(actionCalls()).toHaveLength(2);
+    await actionCalls()[1]?.fail();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('listens for the end of the page only while a request is pending', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const count = (spy: { mock: { calls: unknown[][] } }): number => spy.mock.calls.filter(([type]) => type === 'pagehide' || type === 'beforeunload').length;
+    start();
+    expect(count(add)).toBe(0);
+    hover();
+    expect(count(add)).toBe(2);
+    expect(count(remove)).toBe(0);
+    await actionCalls()[0]?.reply({ actions: ROWS });
+    expect(count(remove)).toBe(2);
+  });
+
   it('drops the answer of a scope that was removed and asks again', async () => {
     start({ scope: { id: 'acme', label: 'Acme' } });
     shortcut();

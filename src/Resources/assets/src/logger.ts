@@ -45,7 +45,7 @@
  */
 
 /** True when the page asked for a silent console (`<html data-nowo-console="quiet">` or `globalThis.NOWO_CONSOLE = 'quiet'`). */
-function isQuiet(): boolean {
+export function isQuiet(): boolean {
   try {
     if ((globalThis as { NOWO_CONSOLE?: unknown }).NOWO_CONSOLE === 'quiet') return true;
     return typeof document !== 'undefined' && document.documentElement.dataset.nowoConsole === 'quiet';

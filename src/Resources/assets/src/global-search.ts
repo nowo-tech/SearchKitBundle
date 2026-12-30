@@ -1,7 +1,7 @@
 import { CLOSING_ATTR, closeWithEffect, finishClosing } from './motion';
 import { appendHighlighted, isMac } from './highlight';
 import { compileExemptPatterns, isMinLengthExempt } from './min-length';
-import { createBundleLogger } from './logger';
+import { createBundleLogger, isQuiet } from './logger';
 import { completeFilter, parseFilterTokens, pendingFilter, removeFilterToken } from './filters';
 import type { PendingFilter } from './filters';
 import { readRecent, readRecentRefs, rememberRecent, rememberRecentRef, writeRecent, writeRecentRefs } from './recent';
@@ -13,7 +13,8 @@ import type { SearchConfig, SearchGroup, SearchItem, SearchOptions, SearchState 
 const LOCAL_GROUPS = new Set(['recent', 'actions', 'filter-values']);
 
 const log = createBundleLogger('search-kit');
-// The one warning of this module (the actions could not be loaded) is for the host's developer: always on.
+// The one warning of this module (the actions could not be loaded) is for the host's developer: on without a debug
+// switch, silent on a page that asked for a quiet console.
 log.setDebug(true);
 
 /** Detail of the cancelable `nowo-search:navigate` event (cancel it to navigate yourself, e.g. with Turbo). */
@@ -474,12 +475,22 @@ export class GlobalSearch {
     if (stale && this.isOpen && this.idleShown) {
       this.renderIdle(this.input.value.trim());
     }
+    // A navigation cancels the request: that failure is not worth a warning. Bound only while the request is pending,
+    // so the page stays eligible for the back/forward cache.
+    let leaving = false;
+    const leave = (): void => {
+      leaving = true;
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('beforeunload', leave);
     void this.fetchActions(actionsUrl, request.signal)
       .then(
         (rows) => ({ rows, error: null as unknown }),
         (error: unknown) => ({ rows: null, error }),
       )
       .then(({ rows, error }) => {
+        window.removeEventListener('pagehide', leave);
+        window.removeEventListener('beforeunload', leave);
         // Replaced by a newer request (scope, page) or stopped: this answer is stale.
         if (this.actionsRequest !== request) {
           return;
@@ -487,7 +498,7 @@ export class GlobalSearch {
         this.actionsRequest = null;
         this.actionRows = rows;
         this.actionsFailed = rows === null;
-        if (rows === null) {
+        if (rows === null && !leaving && !isQuiet()) {
           log.warn('The search actions could not be loaded; asked again when the box opens.', error instanceof Error ? error.message : '');
         }
         this.showActions();
