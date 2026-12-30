@@ -1,6 +1,12 @@
 # Roadmap
 
-Changes that wait for a major version. Released changes are in the [CHANGELOG](CHANGELOG.md).
+Changes planned for the next version, and those that wait for a major one. Released changes are in the [CHANGELOG](CHANGELOG.md).
+
+## Next version
+
+- **Enter while an input method composes text** (Japanese, Chinese, Korean…): the key that confirms the composition
+  also reaches the search box, which does not look at `KeyboardEvent.isComposing` and may open the selected row. The box
+  should ignore its keys (Enter, arrows, Escape) until the composition ends. Not new in 1.14.0.
 
 ## Candidates for 2.0
 

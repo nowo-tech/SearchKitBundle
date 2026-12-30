@@ -47,7 +47,7 @@ final class DemoControllerTest extends WebTestCase
         $client->submit($form);
         self::assertResponseRedirects();
         $client->followRedirect();
-        self::assertSelectorTextContains('[data-testid="demo-masthead"]', 'bob');
+        self::assertSelectorTextContains('[data-testid="demo-platform"]', 'bob');
         self::assertSelectorExists('[data-nowo-search-config]');
         self::assertSelectorExists('input[name="q"][role="combobox"]');
         self::assertSelectorExists('template[data-nowo-search-icon="projects"]');
