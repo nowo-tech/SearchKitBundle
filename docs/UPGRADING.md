@@ -51,7 +51,7 @@ action providers. The new route `GET {prefix}/actions` (`nowo_search_kit_actions
 and answers 404 until then; check that no route of yours has that path.
 
 Only for an application under a base path (`/app/`, `/index.php/`): actions, recents and access-checked rows whose URL
-the router generates are now listed.
+the router generates are now listed, only those that your access checker allows.
 
 **Optional: compute the actions on demand.** With `SearchActionProviderInterface` services, one line stops every page
 from running them:
