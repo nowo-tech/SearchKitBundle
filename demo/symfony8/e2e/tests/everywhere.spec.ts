@@ -32,7 +32,8 @@ test.describe('search everywhere (spec 240)', () => {
       await route.continue();
     });
     const config = await page.getByTestId('nowo-search').getAttribute('data-nowo-search-config');
-    expect(JSON.parse(config ?? '{}')).toMatchObject({ actions: [], actionsUrl: '/search/actions' });
+    // The row of the host template comes with the page; the ones of the provider do not.
+    expect(JSON.parse(config ?? '{}')).toMatchObject({ actions: [{ title: 'Home' }], actionsUrl: '/en/search/actions' });
 
     await page.keyboard.press('Control+k');
     const field = page.getByTestId('nowo-search').getByRole('combobox');
