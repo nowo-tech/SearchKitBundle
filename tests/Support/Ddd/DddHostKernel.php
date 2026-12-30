@@ -25,7 +25,7 @@ use function dirname;
 /**
  * A DDD / hexagonal host (REQ-ARCH-001): the domain is a plain-PHP read model keyed by user identifier, and the host
  * implements only the 1.7 ports (providers read SearchQuery::$userIdentifier, the scope resolver gets a
- * SearchContext). No Doctrine (the bundle has no entities). The services resetter is removed, as in FrankenPHP worker
+ * SearchContext). No Doctrine (the bundle has no entities). The services resetter is a no-op, as in FrankenPHP worker
  * mode with a host that never resets (REQ-RUNTIME-002).
  *
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
@@ -117,8 +117,8 @@ final class DddHostKernel extends Kernel
         $container->addCompilerPass(new class implements CompilerPassInterface {
             public function process(ContainerBuilder $container): void
             {
-                // Worker mode with a host that never resets: no services resetter between requests.
-                $container->removeDefinition('services_resetter');
+                // Worker mode with a host that never resets: the services resetter does nothing between requests.
+                $container->register('services_resetter', NoopServicesResetter::class)->setPublic(true);
             }
         });
     }

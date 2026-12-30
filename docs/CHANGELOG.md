@@ -42,6 +42,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Dependency updates (2026-12) and the code/test fixes the new tool versions require; no runtime change.
 
+### Tests
+
+- The no-reset host kernel replaces `services_resetter` with a no-op instead of removing it: Symfony 7.4.28, 8.1.16 and 8.2.3 do not build a container without that service.
+
 ## [1.13.2] - 2026-12-13
 
 ### Changed
