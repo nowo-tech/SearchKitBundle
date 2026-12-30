@@ -5,6 +5,7 @@ nowo_search_kit:
         limit: 30
         interval: '10 seconds'
     # Fallback of the empty-query list: the demo registers action providers (App\Search\DemoActions), which win.
+    # Those are loaded when the box is approached or opened (actions.empty_query: auto, the default since 1.14.0).
     quick_actions:
         - { label: 'demo.action.docs', url: '/en/docs/installation', kind: docs }
         - { label: 'demo.action.users', url: '/en/users', kind: users, role: ROLE_ADMIN }

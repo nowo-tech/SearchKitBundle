@@ -14,8 +14,12 @@ use function is_string;
  */
 final class RouteAccessChecker implements SearchAccessCheckerInterface
 {
+    /** Calls of decide(), read by the lazy-mode tests. */
+    public int $calls = 0;
+
     public function decide(SearchAccessRequest $request): ?bool
     {
+        ++$this->calls;
         $admin   = $request->userIdentifier === 'admin';
         $project = $request->routeParameters['id'] ?? null;
 

@@ -282,6 +282,34 @@
   background: var(--nowo-search-accent-soft);
 }
 
+/* results_page.no_js_form: the field inside a GET form to the results page. */
+.nowo-search__form {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+}
+
+/* Without the script nothing can unfold the box: show the field (only when it can be submitted). */
+@media (scripting: none) {
+  .nowo-search__box:has(.nowo-search__form) {
+    width: var(--nowo-search-open-width);
+  }
+
+  .nowo-search__box:has(.nowo-search__form) .nowo-search__field {
+    visibility: visible;
+    padding-left: 0.6rem;
+    opacity: 1;
+  }
+
+  .nowo-search__box:has(.nowo-search__form) :is(.nowo-search__toggle, .nowo-search__scope-remove, .nowo-search__kbd) {
+    display: none;
+  }
+}
+
 /* Announcements only (the list is the visual feedback). */
 .nowo-search__status {
   position: absolute;

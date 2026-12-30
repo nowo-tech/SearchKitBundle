@@ -7,6 +7,10 @@ namespace Nowo\SearchKitBundle\Tests\Support;
 use Nowo\FormKitBundle\NowoFormKitBundle;
 use Nowo\SearchKitBundle\Contract\SearchContextScopeResolverInterface;
 use Nowo\SearchKitBundle\Contract\SearchScopeResolverInterface;
+use Nowo\SearchKitBundle\Controller\FilterValuesController;
+use Nowo\SearchKitBundle\Controller\RecentController;
+use Nowo\SearchKitBundle\Controller\ResultsController;
+use Nowo\SearchKitBundle\Controller\SearchController;
 use Nowo\SearchKitBundle\NowoSearchKitBundle;
 use Nowo\SearchKitBundle\Provider\Entity\EntitySearchDefinition;
 use Nowo\SearchKitBundle\Tests\Support\EntitySearch\KernelNoteDefinition;
@@ -79,8 +83,9 @@ final class TestKernel extends Kernel
      * @param string $scopePort Which resolver port the host wires (self::SCOPE_*)
      * @param bool $everywhere Register the 1.8.0 host services (access checkers, actions, page source, issues, values)
      * @param bool $entitySearch Register the 1.9.0 entity search definitions (one autoconfigured, one tagged with a priority)
+     * @param bool $withoutActionsRoute Import the bundle controllers one by one, without ActionsController (a host that lists its routes)
      */
-    public function __construct(private readonly array $searchKitConfig = [], private readonly bool $withUxIcons = true, private readonly ?array $uiKitConfig = null, private readonly string $scopePort = self::SCOPE_CONTEXT, private readonly bool $everywhere = false, private readonly bool $entitySearch = false)
+    public function __construct(private readonly array $searchKitConfig = [], private readonly bool $withUxIcons = true, private readonly ?array $uiKitConfig = null, private readonly string $scopePort = self::SCOPE_CONTEXT, private readonly bool $everywhere = false, private readonly bool $entitySearch = false, private readonly bool $withoutActionsRoute = false)
     {
         parent::__construct('test', false);
     }
@@ -109,7 +114,7 @@ final class TestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/nowo-search-kit-bundle/' . md5(serialize([$this->searchKitConfig, $this->withUxIcons, $this->uiKitConfig, $this->scopePort, $this->everywhere, $this->entitySearch])) . '/cache';
+        return sys_get_temp_dir() . '/nowo-search-kit-bundle/' . md5(serialize([$this->searchKitConfig, $this->withUxIcons, $this->uiKitConfig, $this->scopePort, $this->everywhere, $this->entitySearch, $this->withoutActionsRoute])) . '/cache';
     }
 
     public function getLogDir(): string
@@ -199,7 +204,13 @@ final class TestKernel extends Kernel
 
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
-        $routes->import('@NowoSearchKitBundle/Resources/config/routes.php')->prefix('/search', false);
+        if ($this->withoutActionsRoute) {
+            foreach ([SearchController::class, FilterValuesController::class, RecentController::class, ResultsController::class] as $controller) {
+                $routes->import($controller, 'attribute')->prefix('/search', false);
+            }
+        } else {
+            $routes->import('@NowoSearchKitBundle/Resources/config/routes.php')->prefix('/search', false);
+        }
         $routes->add('test_page', '/page')->controller([self::class, 'page']);
         $routes->add('test_project_page', '/projects/{id}/page')->controller([self::class, 'page']);
         $routes->add('test_attrs_page', '/page-attrs')->controller([self::class, 'attrsPage']);

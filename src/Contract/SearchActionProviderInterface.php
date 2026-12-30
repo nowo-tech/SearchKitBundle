@@ -30,7 +30,7 @@ interface SearchActionProviderInterface
     /**
      * The actions for this context.
      *
-     * @param SearchContext $context The viewer and the page the search box is on. On the JSON endpoint the page is
+     * @param SearchContext $context The viewer and the page the search box is on. On the JSON endpoints the page is
      *                               client-supplied (`from`): kept only when the access checkers allow it for the
      *                               viewer, empty otherwise — treat it as untrusted and check access before you show
      *                               anything read from it

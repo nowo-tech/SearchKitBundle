@@ -11,7 +11,7 @@
  # and redefine the blocks you need. For a morphing icon, set `nowo_search_kit.toggle_icon_template` instead: that
  # partial is rendered in `nowo_search_toggle_icon` and no override is needed. Blocks: nowo_search_assets,
  # nowo_search_root, nowo_search_root_attributes, nowo_search_toggle, nowo_search_toggle_icon, nowo_search_scope,
- # nowo_search_field, nowo_search_shortcut, nowo_search_popover, nowo_search_footer.
+ # nowo_search_form (around the field, 1.14.0), nowo_search_field, nowo_search_shortcut, nowo_search_popover, nowo_search_footer.
  #
  # Theme (REQ-UI-003, optional UiKit): with nowo-tech/ui-kit-bundle installed, the parts also carry the HOST classes /
  # attributes of the UiKit theme slots of NowoSearchKitBundle (toggle and scope remove `btn_icon`, scope chip
@@ -77,6 +77,14 @@
                             </span>
                         {% endif %}
                     {% endblock %}
+                    {#- 1.14.0: a real GET form to the results page (results_page.no_js_form); the ~ controls keep the default output byte-identical. -#}
+                    {%~ block nowo_search_form %}
+                    {%~ if nowo_search_form.vars.action is not empty %}
+                        {{~ form_start(nowo_search_form, {attr: {class: 'nowo-search__form'}}) }}
+                        {%~ if nowo_search_form.scope is defined %}
+                            {{~ form_widget(nowo_search_form.scope, {id: nowo_search_id ~ '-scope', full_name: 'scope'}) }}
+                        {%~ endif %}
+                    {%~ endif %}
                     {% block nowo_search_field %}
                         {% for child in nowo_search_form %}
                             {% if not child.rendered %}
@@ -98,12 +106,16 @@
                                     spellcheck: 'false',
                                     maxlength: nowo_search_config.maxLength,
                                     enterkeyhint: 'go',
-                                    tabindex: '-1',
+                                    tabindex: nowo_search_form.vars.action is not empty ? false : '-1',
                                 },
                             }) }}
                             {% endif %}
                         {% endfor %}
                     {% endblock %}
+                    {%~ if nowo_search_form.vars.action is not empty %}
+                        {{~ form_end(nowo_search_form) }}
+                    {%~ endif %}
+                    {%~ endblock %}
                     {% block nowo_search_shortcut %}
                         {% if nowo_search_config.shortcuts %}
                             <kbd class="nowo-search__kbd" data-part="shortcut" aria-hidden="true">Ctrl K</kbd>

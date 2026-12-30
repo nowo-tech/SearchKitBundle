@@ -14,7 +14,7 @@
 | Model | `Model` | `SearchQuery` (text, userIdentifier, deprecated user, limit, scope), `SearchContext` (page + user as plain values, for the scope resolver), `SearchGroup`, `SearchItem` (safe URL check), `SearchBadge`, `SearchScope` |
 | Engine | `Search` | `SearchEngine`: min length, providers in priority order, empty groups skipped, rows cut, failures logged and skipped |
 | Built-in providers | `Provider`, `Scope` | `MenuPagesProvider` (DashboardMenuBundle menus, duck-typed), `NullScopeResolver` |
-| HTTP | `Controller` | `SearchController`: user + role, per-user limiter, input limits, JSON, no-store |
+| HTTP | `Controller` | `SearchController`: user + role, per-user limiter, input limits, JSON, no-store; `ActionsController` (1.14.0): the provider actions of the empty box, on demand |
 | Icons | `Icon` | `SearchIcons`: UX Icons with the built-in SVG fallback |
 | View | `Twig`, `Form`, `Resources/views` | `SearchKitExtension` (`nowo_search_kit_*` functions), `SearchFieldType`, `search.html.twig` |
 | DI | `DependencyInjection` | Flat configuration tree, rate limiter + asset package prepend, Twig paths pass |

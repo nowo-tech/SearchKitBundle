@@ -60,7 +60,10 @@ export interface SearchConfig {
   debounceMs: number;
   shortcuts: boolean;
   scope: { id: string; label: string } | null;
+  /** Rows of the empty query that came with the page. */
   actions: SearchItem[];
+  /** 1.14.0 `actions.empty_query` lazy: endpoint of the other ones, asked on the first hover / focus / open. */
+  actionsUrl?: string;
   recent: {
     enabled: boolean;
     max: number;

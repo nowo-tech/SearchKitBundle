@@ -56,6 +56,15 @@ final class Configuration implements ConfigurationInterface
     /** The seven bundle locales (cross-locale keywords and synonyms, 1.8.0). */
     public const array LOCALES = ['en', 'es', 'it', 'fr', 'pt', 'de', 'nl'];
 
+    /** `actions.empty_query`: lazy with an action provider and the actions route imported, eager otherwise. */
+    public const string EMPTY_QUERY_AUTO = 'auto';
+
+    /** `actions.empty_query`: the provider actions are computed while every page renders (before 1.14.0). */
+    public const string EMPTY_QUERY_EAGER = 'eager';
+
+    /** `actions.empty_query`: the provider actions are computed when somebody approaches or opens the box. */
+    public const string EMPTY_QUERY_LAZY = 'lazy';
+
     /**
      * Builds the `nowo_search_kit` tree.
      *
@@ -374,6 +383,11 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                         ->booleanNode('in_results')->info('Matching provider actions on top of the results of a normal query.')->defaultTrue()->end()
                         ->integerNode('max_candidates')->info('Most actions read per call.')->defaultValue(200)->min(1)->max(5000)->end()
+                        ->enumNode('empty_query')
+                            ->info('1.14.0: when the provider actions of the empty box are computed. lazy: when somebody approaches or opens the box (GET {prefix}/actions); eager: while every page renders; auto: lazy with an action provider and the route imported, eager otherwise. Without providers the three are the same.')
+                            ->values([self::EMPTY_QUERY_AUTO, self::EMPTY_QUERY_EAGER, self::EMPTY_QUERY_LAZY])
+                            ->defaultValue(self::EMPTY_QUERY_AUTO)
+                        ->end()
                     ->end()
                 ->end()
                 ->arrayNode('filters')
@@ -455,6 +469,7 @@ final class Configuration implements ConfigurationInterface
                         ->integerNode('per_page')->info('Rows per page of one group.')->defaultValue(20)->min(1)->max(100)->end()
                         ->integerNode('top_results')->info('Rows of the Top results section (0: none).')->defaultValue(5)->min(0)->max(20)->end()
                         ->integerNode('max_page')->defaultValue(50)->min(1)->max(1000)->end()
+                        ->booleanNode('no_js_form')->info('1.14.0: with the results page on, wrap the search field in a GET form to it, so the header search works without JavaScript.')->defaultFalse()->end()
                     ->end()
                 ->end()
             ->end();

@@ -32,6 +32,7 @@ None.
 | Toggle | `.nowo-search__toggle` | `btn_icon` (classes + attributes) | `nowo_search_toggle`, `nowo_search_toggle_icon` (or the `toggle_icon_template` partial) |
 | Scope chip | `.nowo-search__scope`, `.nowo-search__scope-remove` | `badge_neutral`, `btn_icon` | `nowo_search_scope` |
 | Field | `.nowo-search__input` (Form widget) | `input` | `nowo_search_field` |
+| No-JavaScript form | `.nowo-search__form` around the field, only with `results_page.no_js_form` (1.14.0) | — | `nowo_search_form` |
 | Shortcut hint | `.nowo-search__kbd` | — | `nowo_search_shortcut` |
 | Dropdown | `.nowo-search__popover` | `card` (classes + attributes) | `nowo_search_popover` |
 | Key hints | `.nowo-search__footer` | `muted` | `nowo_search_footer` |

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Nowo\SearchKitBundle\Controller;
 
+use Nowo\SearchKitBundle\Http\SearchRequestContext;
 use Nowo\SearchKitBundle\Icon\SearchIcons;
-use Nowo\SearchKitBundle\Model\SearchAccessRequest;
-use Nowo\SearchKitBundle\Model\SearchContext;
 use Nowo\SearchKitBundle\Model\SearchFilter;
 use Nowo\SearchKitBundle\Model\SearchGroup;
 use Nowo\SearchKitBundle\Model\SearchItem;
-use Nowo\SearchKitBundle\Model\SearchReference;
-use Nowo\SearchKitBundle\Model\SearchScope;
 use Nowo\SearchKitBundle\Search\Access\SearchAccess;
 use Nowo\SearchKitBundle\Search\SearchEngine;
 use Nowo\SearchKitBundle\Search\SearchRequest;
@@ -90,10 +87,9 @@ final readonly class SearchController
         }
 
         $query = mb_substr($request->query->getString('q'), 0, $this->maxLength);
-        $scope = $request->query->getString('scope');
-        $scope = preg_match(SearchScope::ID_PATTERN, $scope) === 1 ? $scope : null;
+        $scope = SearchRequestContext::scope($request);
 
-        $result = $this->engine->execute(new SearchRequest($query, $user, null, $scope, $request->getLocale(), $this->context($request, $user)));
+        $result = $this->engine->execute(new SearchRequest($query, $user, null, $scope, $request->getLocale(), (new SearchRequestContext($this->access))->create($request, $user)));
 
         $data = [
             'query'  => trim($query),
@@ -110,23 +106,5 @@ final readonly class SearchController
         }
 
         return new JsonResponse($data, Response::HTTP_OK, self::HEADERS);
-    }
-
-    /**
-     * The page the box is on (`from`, a same-site path), for the action providers; its route when it matches one.
-     */
-    private function context(Request $request, UserInterface $user): SearchContext
-    {
-        $from      = mb_substr($request->query->getString('from'), 0, 512);
-        $from      = SearchItem::isSafeUrl($from) && str_starts_with($from, '/') ? strtok($from, '?#') : '';
-        $identity  = $user->getUserIdentifier();
-        $reference = $from !== '' ? $this->access?->referenceFor($from, 'page') : null;
-        // `from` is client input (audit SP-L1): its route and parameters reach the action providers only when the viewer
-        // may open that page; otherwise the context is empty (no path, no route), never a hidden page's parameters.
-        if (!$reference instanceof SearchReference || !$this->access?->allowsUrl($from, $identity, SearchAccessRequest::KIND_PAGE)) {
-            return new SearchContext($identity, '', null, [], $request->getLocale(), array_values($user->getRoles()));
-        }
-
-        return new SearchContext($identity, $from, $reference->route, $reference->routeParameters, $request->getLocale(), array_values($user->getRoles()));
     }
 }

@@ -29,11 +29,12 @@ final class Config240Test extends TestCase
         self::assertSame([], $config['pages']);
         self::assertSame(['priority' => 90, 'locales' => Configuration::LOCALES, 'max_candidates' => 500, 'icon' => 'tabler:file'], $config['page_registry']);
         self::assertSame(['filter_all_rows' => false], $config['access']);
-        self::assertSame(['prefix' => '>', 'in_results' => true, 'max_candidates' => 200], $config['actions']);
+        self::assertSame(['prefix' => '>', 'in_results' => true, 'max_candidates' => 200, 'empty_query' => 'auto'], $config['actions']);
         self::assertSame(['keys' => [], 'max' => 5, 'values_limit' => 10], $config['filters']);
         self::assertSame(['fuzzy' => false], $config['matching']);
         self::assertSame(['enabled' => true, 'builtin_dictionary' => false, 'locales' => Configuration::LOCALES, 'max_terms' => 24], $config['synonyms']);
         self::assertFalse($config['results_page']['enabled']);
+        self::assertFalse($config['results_page']['no_js_form']);
         self::assertFalse($config['recent']['revalidate']);
         self::assertSame([], $config['menu_pages']['keywords']);
         self::assertFalse($config['menu_pages']['check_access']);
@@ -63,6 +64,7 @@ final class Config240Test extends TestCase
         yield 'locale' => [['synonyms' => ['locales' => ['../etc']]]];
         yield 'registry locale type' => [['page_registry' => ['locales' => [true]]]];
         yield 'action prefix letter' => [['actions' => ['prefix' => 'a']]];
+        yield 'empty query mode' => [['actions' => ['empty_query' => 'sometimes']]];
         yield 'action prefix long' => [['actions' => ['prefix' => '>>>>']]];
     }
 

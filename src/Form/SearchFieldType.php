@@ -8,6 +8,7 @@ use Nowo\FormKitBundle\Attribute\FormKitConfig;
 use Nowo\FormKitBundle\Form\FormOptionsTrait;
 use Nowo\SearchKitBundle\NowoSearchKitBundle;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\SearchType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -25,7 +26,7 @@ final class SearchFieldType extends AbstractType
     use FormOptionsTrait;
 
     /**
-     * Adds the `q` search input.
+     * Adds the `q` search input, and the hidden `scope` of the no-JavaScript form (1.14.0) when there is one.
      *
      * @param FormBuilderInterface<array{q?: string|null}|null> $builder The form builder
      * @param array<string, mixed> $options The resolved options
@@ -37,6 +38,9 @@ final class SearchFieldType extends AbstractType
             'required' => false,
             'attr'     => ['class' => 'nowo-search__input', 'data-part' => 'input', 'autocomplete' => 'off'],
         ]);
+        if ($options['scope'] !== null) {
+            $builder->add('scope', HiddenType::class, ['data' => $options['scope']]);
+        }
     }
 
     /**
@@ -50,7 +54,9 @@ final class SearchFieldType extends AbstractType
             'translation_domain' => NowoSearchKitBundle::TRANSLATION_DOMAIN,
             'csrf_protection'    => false,
             'method'             => 'GET',
+            'scope'              => null,
         ]);
+        $resolver->setAllowedTypes('scope', ['null', 'string']);
     }
 
     /**
