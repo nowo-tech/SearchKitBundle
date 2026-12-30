@@ -38,6 +38,8 @@ use Twig\TwigFunction;
 use function is_array;
 use function is_string;
 
+use const PHP_URL_QUERY;
+
 /**
  * Twig functions of the header partial (`@NowoSearchKitBundle/search.html.twig`):
  *
@@ -162,22 +164,26 @@ final class SearchKitExtension extends AbstractExtension
 
     /**
      * The endpoint of the provider actions in lazy mode, or null when they are rendered with the page: eager mode, no
-     * provider, or (auto only) a host that does not import the route.
+     * provider, or (auto only) a host that does not import the route or whose endpoint would answer in another locale.
      */
     private function actionsUrl(): ?string
     {
         if ($this->emptyQuery === Configuration::EMPTY_QUERY_EAGER || !$this->actions instanceof ActionCollector || !$this->actions->hasProviders()) {
             return null;
         }
-        try {
+        if ($this->emptyQuery === Configuration::EMPTY_QUERY_LAZY) {
             return $this->urls->generate(ActionsController::ROUTE);
-        } catch (RouteNotFoundException $exception) {
-            if ($this->emptyQuery === Configuration::EMPTY_QUERY_LAZY) {
-                throw $exception;
-            }
-
+        }
+        $locale = $this->requestStack->getMainRequest()?->attributes->get('_locale');
+        try {
+            $url = $this->urls->generate(ActionsController::ROUTE, is_string($locale) && $locale !== '' ? ['_locale' => $locale] : []);
+        } catch (RouteNotFoundException) {
             return null;
         }
+        // The generator adds a parameter the route does not know to the query string: the endpoint would not read it.
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $unknown);
+
+        return isset($unknown['_locale']) ? null : $url;
     }
 
     /**

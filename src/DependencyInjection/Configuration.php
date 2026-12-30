@@ -56,10 +56,10 @@ final class Configuration implements ConfigurationInterface
     /** The seven bundle locales (cross-locale keywords and synonyms, 1.8.0). */
     public const array LOCALES = ['en', 'es', 'it', 'fr', 'pt', 'de', 'nl'];
 
-    /** `actions.empty_query`: lazy with an action provider and the actions route imported, eager otherwise. */
+    /** `actions.empty_query`: lazy when the endpoint can answer for the page (route imported, locale of the page in its URL), eager otherwise. */
     public const string EMPTY_QUERY_AUTO = 'auto';
 
-    /** `actions.empty_query`: the provider actions are computed while every page renders (before 1.14.0). */
+    /** `actions.empty_query`: the provider actions are computed while every page renders (default, as before 1.14.0). */
     public const string EMPTY_QUERY_EAGER = 'eager';
 
     /** `actions.empty_query`: the provider actions are computed when somebody approaches or opens the box. */
@@ -384,9 +384,9 @@ final class Configuration implements ConfigurationInterface
                         ->booleanNode('in_results')->info('Matching provider actions on top of the results of a normal query.')->defaultTrue()->end()
                         ->integerNode('max_candidates')->info('Most actions read per call.')->defaultValue(200)->min(1)->max(5000)->end()
                         ->enumNode('empty_query')
-                            ->info('1.14.0: when the provider actions of the empty box are computed. lazy: when somebody approaches or opens the box (GET {prefix}/actions); eager: while every page renders; auto: lazy with an action provider and the route imported, eager otherwise. Without providers the three are the same.')
+                            ->info('1.14.0: when the provider actions of the empty box are computed. lazy: when somebody approaches or opens the box (GET {prefix}/actions); eager (default): while every page renders; auto: lazy, except when the actions route is not imported or its URL does not carry the locale of a localized page. Without providers the three are the same.')
                             ->values([self::EMPTY_QUERY_AUTO, self::EMPTY_QUERY_EAGER, self::EMPTY_QUERY_LAZY])
-                            ->defaultValue(self::EMPTY_QUERY_AUTO)
+                            ->defaultValue(self::EMPTY_QUERY_EAGER)
                         ->end()
                     ->end()
                 ->end()

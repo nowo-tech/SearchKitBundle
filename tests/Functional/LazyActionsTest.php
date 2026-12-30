@@ -8,6 +8,7 @@ use Nowo\SearchKitBundle\Tests\Support\Everywhere\HostActions;
 use Nowo\SearchKitBundle\Tests\Support\Everywhere\RouteAccessChecker;
 use Nowo\SearchKitBundle\Tests\Support\TestKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -22,7 +23,7 @@ use function is_array;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * 1.14.0 `actions.empty_query`: in lazy mode a page runs no action provider and no access checker; the actions come
+ * 1.14.0 `actions.empty_query` (default `eager`, the page of 1.13; the tests below use `auto` unless they say otherwise): in lazy mode a page runs no action provider and no access checker; the actions come
  * from `GET {prefix}/actions`, guarded like the search endpoint, each one checked for the viewer on every call.
  *
  * Fixtures: alice is a member of acme + beta, bob of beta only (tests/Support/Everywhere).
@@ -44,7 +45,7 @@ final class LazyActionsTest extends TestCase
      */
     public static function lazyModes(): iterable
     {
-        yield 'auto (default)' => [[]];
+        yield 'auto' => [['actions' => ['empty_query' => 'auto']]];
         yield 'lazy' => [['actions' => ['empty_query' => 'lazy']]];
     }
 
@@ -67,6 +68,88 @@ final class LazyActionsTest extends TestCase
         self::assertSame(1, $this->provider()->calls);
         self::assertGreaterThan(0, $this->checker()->calls);
         self::assertSame(['New issue', 'Read the docs', 'Report a bug here', 'Project members'], array_column($rows, 'title'));
+    }
+
+    public function testWithoutTheOptionNothingIsAskedLater(): void
+    {
+        $client = $this->client('alice', []);
+        $page   = $this->pageConfig($client, '/projects/acme/page');
+        self::assertArrayNotHasKey('actionsUrl', $page);
+        self::assertSame(['Host action', 'New issue', 'Read the docs', 'Report a bug here', 'Project members'], array_column($page['actions'], 'title'));
+        self::assertSame(1, $this->provider()->calls);
+        $client->request(Request::METHOD_GET, self::FROM_ACME);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
+        self::assertSame(1, $this->provider()->calls);
+    }
+
+    /**
+     * The locale is only in the path of the page, the endpoint has none: `auto` keeps the rows of the page (in its
+     * language), an explicit `lazy` asks an endpoint that answers in the default one (documented).
+     */
+    public function testALocalizedPageWithAnEndpointThatHasNoLocale(): void
+    {
+        $rows = [];
+        foreach (['eager', 'auto'] as $mode) {
+            $client = $this->client('alice', ['actions' => ['empty_query' => $mode]]);
+            $page   = $this->pageConfig($client, '/es/items/1');
+            self::assertArrayNotHasKey('actionsUrl', $page, $mode);
+            self::assertSame(['es', 'test_localized_page'], [$this->provider()->context?->locale, $this->provider()->context?->routeName], $mode);
+            $rows[$mode] = $page['actions'];
+        }
+        self::assertCount(3, $rows['eager']);
+        self::assertSame($rows['eager'], $rows['auto']);
+        self::assertSame('/search/actions', $this->pageConfig($client, '/page')['actionsUrl'], 'the same host, a page without a locale in its route');
+
+        $client = $this->client('alice', ['actions' => ['empty_query' => 'lazy']]);
+        self::assertSame('/search/actions', $this->pageConfig($client, '/es/items/1')['actionsUrl']);
+        self::assertSame(0, $this->provider()->calls);
+        $this->actions($client, '/search/actions?from=%2Fes%2Fitems%2F1');
+        self::assertSame(['en', '/es/items/1'], [$this->provider()->context?->locale, $this->provider()->context?->path]);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: array<string, string>|string, 2: string}>
+     */
+    public static function localizedPrefixes(): iterable
+    {
+        foreach (['auto', 'lazy'] as $mode) {
+            yield $mode . ', locale in the prefix' => [$mode, '/{_locale}/search', '/es/search/actions'];
+            yield $mode . ', one prefix per locale' => [$mode, ['en' => '/search', 'es' => '/buscar'], '/buscar/actions'];
+        }
+    }
+
+    /**
+     * @param array<string, string>|string $prefix
+     */
+    #[DataProvider('localizedPrefixes')]
+    public function testAnEndpointWithTheLocaleOfThePageAnswersInItsLanguage(string $mode, array|string $prefix, string $url): void
+    {
+        $client = $this->client('alice', ['actions' => ['empty_query' => $mode]], true, false, $prefix);
+        self::assertSame($url, $this->pageConfig($client, '/es/items/1')['actionsUrl']);
+        self::assertSame(0, $this->provider()->calls);
+        $this->actions($client, $url . '?from=%2Fes%2Fitems%2F1');
+        self::assertSame(['es', '/es/items/1'], [$this->provider()->context?->locale, $this->provider()->context?->path]);
+    }
+
+    #[TestWith(['/app', '/app/index.php'])]
+    #[TestWith(['/index.php', '/index.php'])]
+    public function testAnApplicationUnderABasePathGivesTheRowsOfTheEagerMode(string $base, string $script): void
+    {
+        $server = ['SCRIPT_NAME' => $script, 'SCRIPT_FILENAME' => '/srv/index.php'];
+        $client = $this->client('alice', []);
+        $client->setServerParameters($server);
+        $eager = $this->pageConfig($client, $base . '/projects/acme/page')['actions'];
+        self::assertContains('Project members', array_column($eager, 'title'));
+
+        $client = $this->client('alice');
+        $client->setServerParameters($server);
+        self::assertSame($base . '/search/actions', $this->pageConfig($client, $base . '/projects/acme/page')['actionsUrl']);
+        self::assertSame(array_slice($eager, 1), $this->actions($client, $base . '/search/actions?from=' . rawurlencode($base . '/projects/acme/page')));
+        self::assertSame('/projects/acme/page', $this->provider()->context?->path);
+
+        $client = $this->client('bob');
+        $client->setServerParameters($server);
+        self::assertNotContains('Report a bug here', array_column($this->actions($client, $base . '/search/actions?from=' . rawurlencode($base . '/projects/acme/page')), 'title'), 'the checker still refuses the page');
     }
 
     public function testTheEndpointGivesTheRowsOfTheEagerModeOnAPageTheViewerMayOpen(): void
@@ -128,11 +211,11 @@ final class LazyActionsTest extends TestCase
         $guest->request(Request::METHOD_GET, '/search/actions');
         $this->assertRefused($guest, 401, 'unauthenticated');
 
-        $client = $this->client('alice', ['role' => 'ROLE_ADMIN']);
+        $client = $this->client('alice', ['role' => 'ROLE_ADMIN', 'actions' => ['empty_query' => 'auto']]);
         $client->request(Request::METHOD_GET, '/search/actions');
         $this->assertRefused($client, 403, 'forbidden');
 
-        $client = $this->client('alice', ['rate_limit' => ['limit' => 1]]);
+        $client = $this->client('alice', ['rate_limit' => ['limit' => 1], 'actions' => ['empty_query' => 'auto']]);
         $client->request(Request::METHOD_GET, '/search?q=checkout');
         self::assertSame(200, $client->getResponse()->getStatusCode());
         $calls = $this->provider()->calls;
@@ -174,7 +257,7 @@ final class LazyActionsTest extends TestCase
 
     public function testAHostThatDoesNotImportTheRouteKeepsTheEagerListUnderAuto(): void
     {
-        $client = $this->client('alice', [], true, true);
+        $client = $this->client('alice', ['actions' => ['empty_query' => 'auto']], true, true);
         $page   = $this->pageConfig($client, '/projects/acme/page');
         self::assertArrayNotHasKey('actionsUrl', $page);
         self::assertContains('Project members', array_column($page['actions'], 'title'));
@@ -222,11 +305,12 @@ final class LazyActionsTest extends TestCase
 
     /**
      * @param array<string, mixed> $config
+     * @param array<string, string>|string $prefix
      */
-    private function client(?string $user, array $config = [], bool $everywhere = true, bool $withoutActionsRoute = false): KernelBrowser
+    private function client(?string $user, array $config = ['actions' => ['empty_query' => 'auto']], bool $everywhere = true, bool $withoutActionsRoute = false, array|string $prefix = '/search'): KernelBrowser
     {
         $this->kernel?->shutdown();
-        $this->kernel = new TestKernel($config, true, null, TestKernel::SCOPE_CONTEXT, $everywhere, false, $withoutActionsRoute);
+        $this->kernel = new TestKernel($config, true, null, TestKernel::SCOPE_CONTEXT, $everywhere, false, $withoutActionsRoute, $prefix);
         $this->kernel->boot();
         $client = $this->kernel->getContainer()->get('test.client');
         assert($client instanceof KernelBrowser);

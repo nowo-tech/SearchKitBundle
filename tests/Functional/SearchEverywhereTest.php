@@ -346,7 +346,7 @@ final class SearchEverywhereTest extends TestCase
 
     public function testTheBoxGetsTheFeatureKeysAndContextActionsOnlyWhenOn(): void
     {
-        $client = $this->client('alice', ['actions' => ['empty_query' => 'eager']]);
+        $client = $this->client('alice');
         $client->request(Request::METHOD_GET, '/projects/acme/page');
         $config = $this->configFromPage($client);
         self::assertArrayNotHasKey('actionsUrl', $config);

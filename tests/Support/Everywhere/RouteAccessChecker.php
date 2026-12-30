@@ -24,12 +24,12 @@ final class RouteAccessChecker implements SearchAccessCheckerInterface
         $project = $request->routeParameters['id'] ?? null;
 
         return match ($request->route) {
-            'test_page', 'test_settings', 'test_new_issue' => $request->attribute === 'ROLE_ADMIN' ? $admin : true,
-            'test_admin'                                   => $admin,
-            'test_project_tab', 'test_project_page'        => is_string($project) && Directory::isMember($request->userIdentifier, $project),
-            'test_issue'                                   => $this->canSeeIssue($request),
-            null                                           => str_starts_with($request->url, 'https://example.com/') ? true : null,
-            default                                        => null,
+            'test_page', 'test_settings', 'test_new_issue', 'test_localized_page' => $request->attribute === 'ROLE_ADMIN' ? $admin : true,
+            'test_admin'                                                          => $admin,
+            'test_project_tab', 'test_project_page'                               => is_string($project) && Directory::isMember($request->userIdentifier, $project),
+            'test_issue'                                                          => $this->canSeeIssue($request),
+            null                                                                  => str_starts_with($request->url, 'https://example.com/') ? true : null,
+            default                                                               => null,
         };
     }
 

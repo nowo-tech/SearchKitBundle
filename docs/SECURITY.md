@@ -101,7 +101,7 @@ dependencies current. Security fixes are released as patch versions of the suppo
 | Pages group | Only menu entries the menu service returns for the current user (DashboardMenuBundle filters by its permission checkers) |
 | Provider groups | Exactly what each host provider returns (with `access.filter_all_rows`, also what the access checkers allow) |
 | Registry pages, page sources, actions, revalidated recents (1.8.0) | Only what the host's `SearchAccessCheckerInterface` allows (deny by default) |
-| `GET {prefix}/actions` (1.14.0) | On with an action provider, unless `actions.empty_query: eager` (404); same user / `role` / rate-limit guard as the endpoint |
+| `GET {prefix}/actions` (1.14.0) | Off by default (404); on with an action provider and `actions.empty_query: auto` or `lazy`; same user / `role` / rate-limit guard as the endpoint |
 | `GET {prefix}/results`, `GET {prefix}/filters`, `POST {prefix}/recent` (1.8.0) | 404 until enabled; same user / `role` / rate-limit guard as the endpoint; recents also need the CSRF token |
 
 ## Host responsibilities (residual risks)

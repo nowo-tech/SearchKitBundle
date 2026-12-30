@@ -30,6 +30,7 @@ This bundle is **FrankenPHP worker mode friendly**. See [docs/FRANKENPHP-WORKER-
 - Framework-agnostic browser module (auto-mounted IIFE), an optional **Stimulus** wrapper and `nowo-search:state` / `nowo-search:navigate` events (morphing icons, Turbo)
 - **Search everywhere (1.8.0)**, permission-aware and **deny by default** through your `SearchAccessCheckerInterface`: a **page registry** with per-locale keywords (cross-locale, never shown), a **command palette** (`>` for actions), **typed filters** (`is:open`, `assignee:me`, `project:`, `type:`) with chips and visible-only suggestions, accent / case folding, optional **fuzzy** matching, **synonyms** (built-in concept groups in 7 locales), relevance + recency **ranking**, a full **results page** and **safe recents** (references only, re-checked on every display) — see [USAGE](docs/USAGE.md#search-everywhere-180), [SECURITY](docs/SECURITY.md#anti-leak-model-180) and the ports for other bundles in [CONTRACT-240](docs/CONTRACT-240.md)
 - **Entity providers (1.9.0)**: a bundle writes an `EntitySearchDefinition` (tenant, feature, fields, a DBAL or ORM query, its access check, the row) and SearchKit runs one search flow for it — escaped LIKE or full text, bounded candidates, batched access checks, a shared host visibility event (deny wins), the visible total, paging, revalidated recents and `null` on any refusal — with per-group switches (`groups.<key>`) and a contract test kit; see [Write a provider](docs/PROVIDERS.md)
+- **Actions on demand (1.14.0, opt-in)**: `actions.empty_query: auto` computes the actions of the empty box when somebody approaches or opens it, not in every page; without it nothing changes — see [what to check first](docs/USAGE.md#turn-it-on)
 - **FrankenPHP worker mode** friendly; 7 locales (en, es, fr, de, it, pt, nl)
 
 ## Installation
@@ -137,6 +138,7 @@ and `make -C demo/symfony8 demo-screenshots` (see [docs/CONTRIBUTING.md](docs/CO
 - [Engram](docs/ENGRAM.md)
 - [Spec-driven development](docs/SPEC-DRIVEN-DEVELOPMENT.md)
 - [GitHub Spec Kit](docs/SPEC-KIT.md)
+- [Roadmap](docs/ROADMAP.md)
 
 ### Additional documentation
 
@@ -156,10 +158,10 @@ and `make -C demo/symfony8 demo-screenshots` (see [docs/CONTRIBUTING.md](docs/CO
 
 - Tests: PHPUnit (unit, integration, functional), Vitest (TypeScript), Playwright (demo e2e)
 - PHP: 100%
-- TS/JS: 96.51%
+- TS/JS: 96.53%
 - Python: N/A
 
-PHP line coverage: **100%** of includable `src/` (gate **100%**; strict gate `make test-coverage-100`). TypeScript coverage is the minimum of statements / branches / functions / lines (REQ-TEST-009): statements, functions and lines 100%, branches 96.51% (defensive fallbacks); Vitest thresholds 100 / 95 (branches), make gate **≥ 90%**.
+PHP line coverage: **100%** of includable `src/` (gate **100%**; strict gate `make test-coverage-100`). TypeScript coverage is the minimum of statements / branches / functions / lines (REQ-TEST-009): statements, functions and lines 100%, branches 96.53% (defensive fallbacks); Vitest thresholds 100 / 95 (branches), make gate **≥ 90%**.
 
 ```bash
 make test

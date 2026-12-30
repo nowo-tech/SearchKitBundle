@@ -29,7 +29,7 @@ final class Config240Test extends TestCase
         self::assertSame([], $config['pages']);
         self::assertSame(['priority' => 90, 'locales' => Configuration::LOCALES, 'max_candidates' => 500, 'icon' => 'tabler:file'], $config['page_registry']);
         self::assertSame(['filter_all_rows' => false], $config['access']);
-        self::assertSame(['prefix' => '>', 'in_results' => true, 'max_candidates' => 200, 'empty_query' => 'auto'], $config['actions']);
+        self::assertSame(['prefix' => '>', 'in_results' => true, 'max_candidates' => 200, 'empty_query' => 'eager'], $config['actions']);
         self::assertSame(['keys' => [], 'max' => 5, 'values_limit' => 10], $config['filters']);
         self::assertSame(['fuzzy' => false], $config['matching']);
         self::assertSame(['enabled' => true, 'builtin_dictionary' => false, 'locales' => Configuration::LOCALES, 'max_terms' => 24], $config['synonyms']);

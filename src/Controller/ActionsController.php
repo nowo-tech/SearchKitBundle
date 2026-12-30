@@ -39,7 +39,7 @@ final readonly class ActionsController
         private EndpointGuard $guard,
         private ActionCollector $actions,
         private SearchRequestContext $context,
-        private string $emptyQuery = Configuration::EMPTY_QUERY_AUTO,
+        private string $emptyQuery = Configuration::EMPTY_QUERY_EAGER,
     ) {
     }
 

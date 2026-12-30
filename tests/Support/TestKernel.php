@@ -84,8 +84,9 @@ final class TestKernel extends Kernel
      * @param bool $everywhere Register the 1.8.0 host services (access checkers, actions, page source, issues, values)
      * @param bool $entitySearch Register the 1.9.0 entity search definitions (one autoconfigured, one tagged with a priority)
      * @param bool $withoutActionsRoute Import the bundle controllers one by one, without ActionsController (a host that lists its routes)
+     * @param array<string, string>|string $prefix Prefix of the bundle's route import (one, or one per locale)
      */
-    public function __construct(private readonly array $searchKitConfig = [], private readonly bool $withUxIcons = true, private readonly ?array $uiKitConfig = null, private readonly string $scopePort = self::SCOPE_CONTEXT, private readonly bool $everywhere = false, private readonly bool $entitySearch = false, private readonly bool $withoutActionsRoute = false)
+    public function __construct(private readonly array $searchKitConfig = [], private readonly bool $withUxIcons = true, private readonly ?array $uiKitConfig = null, private readonly string $scopePort = self::SCOPE_CONTEXT, private readonly bool $everywhere = false, private readonly bool $entitySearch = false, private readonly bool $withoutActionsRoute = false, private readonly array|string $prefix = '/search')
     {
         parent::__construct('test', false);
     }
@@ -114,7 +115,7 @@ final class TestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/nowo-search-kit-bundle/' . md5(serialize([$this->searchKitConfig, $this->withUxIcons, $this->uiKitConfig, $this->scopePort, $this->everywhere, $this->entitySearch, $this->withoutActionsRoute])) . '/cache';
+        return sys_get_temp_dir() . '/nowo-search-kit-bundle/' . md5(serialize([$this->searchKitConfig, $this->withUxIcons, $this->uiKitConfig, $this->scopePort, $this->everywhere, $this->entitySearch, $this->withoutActionsRoute, $this->prefix])) . '/cache';
     }
 
     public function getLogDir(): string
@@ -209,10 +210,12 @@ final class TestKernel extends Kernel
                 $routes->import($controller, 'attribute')->prefix('/search', false);
             }
         } else {
-            $routes->import('@NowoSearchKitBundle/Resources/config/routes.php')->prefix('/search', false);
+            $routes->import('@NowoSearchKitBundle/Resources/config/routes.php')->prefix($this->prefix, false);
         }
         $routes->add('test_page', '/page')->controller([self::class, 'page']);
         $routes->add('test_project_page', '/projects/{id}/page')->controller([self::class, 'page']);
+        // The locale is only in the path, as in many hosts (1.14.0).
+        $routes->add('test_localized_page', '/{_locale}/items/{id}')->controller([self::class, 'page'])->requirements(['_locale' => 'en|es']);
         $routes->add('test_attrs_page', '/page-attrs')->controller([self::class, 'attrsPage']);
         // 1.8.0 targets (registry pages, actions, issues).
         $routes->add('test_admin', '/admin')->controller([self::class, 'page']);

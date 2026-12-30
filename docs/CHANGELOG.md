@@ -40,23 +40,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `actions.empty_query: auto | eager | lazy` (default `auto`): when the provider actions of the empty box are computed.
-  In lazy mode a page runs **no** `SearchActionProviderInterface` and **no** access checker for them; the box asks
-  `GET {prefix}/actions?scope=&from=` (route `nowo_search_kit_actions`) once per page, when somebody hovers, focuses or
-  opens it. The field and the shortcuts never wait for that answer; a typed text wins over it; a failure is asked again
-  the next time the box opens. The endpoint has the guard of the search endpoint (signed-in, `role`, the **same**
-  per-user rate limit, `no-store`), runs the providers and checks every action on each call (nothing is cached), and is
-  a 404 in eager mode and without action providers.
+- `actions.empty_query: eager | auto | lazy` (**opt-in**, default `eager`: the page of 1.13): when the provider actions of
+  the empty box are computed. In lazy mode a page runs **no** `SearchActionProviderInterface` and **no** access checker
+  for them; the box asks `GET {prefix}/actions?scope=&from=` (route `nowo_search_kit_actions`) once per page, when
+  somebody hovers, focuses or opens it. The field and the shortcuts never wait for that answer; a typed text wins over
+  it; a failure is asked again the next time the box opens. The endpoint has the guard of the search endpoint
+  (signed-in, `role`, the **same** per-user rate limit, `no-store`), runs the providers and checks every action on each
+  call (nothing is cached), and is a 404 in eager mode and without action providers. `auto` is lazy except on a page the
+  endpoint cannot answer for in the same language (locale only in the page's path) and when the route is not imported.
+  What to check before turning it on: [USAGE](USAGE.md#turn-it-on).
 - `results_page.no_js_form` (default `false`): with the results page on, the search field sits in a GET form to it (new
   Twig block `nowo_search_form`, hidden `scope` on a scoped page), so the header search works without JavaScript.
 
 ### Changed
 
-- **Hosts with action providers:** under the default `auto`, the provider actions are no longer in the
-  `actions` list of `data-nowo-search-config`; the new key `actionsUrl` is there instead. The context the providers get
-  then comes from the browser: see [UPGRADING](UPGRADING.md#unreleased). `actions.empty_query: eager` keeps the page of
-  1.13. A host without action providers renders the same page as before.
 - Dependency updates (2026-12) and the code/test fixes the new tool versions require; no runtime change.
+- CI: the "Symfony 7.4 / 8.1 / 8.2" cells install exactly that minor.
+- Demo: the search routes carry the locale (`/{_locale}/search`) and the actions come on demand
+  (`actions.empty_query: auto`).
+
+### Fixed
+
+- Applications under a base path (`/app/`, `/index.php/`): the URLs the router generates are matched to their routes, so
+  the actions, recents and rows that need an access check are listed there too, and the action providers get the page
+  sent as `from`.
+- Page context of the JSON endpoints: only parameters of the route are passed to checkers and providers, and a `from`
+  longer than 512 characters counts as no page.
 
 ### Tests
 
