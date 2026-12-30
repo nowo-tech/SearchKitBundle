@@ -14,6 +14,7 @@ use Symfony\Component\Routing\RouterInterface;
 use Throwable;
 
 use function array_diff_key;
+use function in_array;
 use function is_scalar;
 use function is_string;
 use function strlen;
@@ -32,7 +33,11 @@ use function strlen;
 final readonly class SearchAccess
 {
     /** Set by the router when a path only misses (or has) the trailing slash of its route. */
-    private const string REDIRECT_CONTROLLER = 'Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction';
+    private const array REDIRECT_CONTROLLERS = [
+        'Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction',
+        // Symfony 8.2 and later.
+        'Symfony\\Component\\Routing\\Controller\\RedirectController::urlRedirectAction',
+    ];
 
     /** Arguments of that controller, not parameters of the route. */
     private const array REDIRECT_PARAMETERS = ['path' => true, 'permanent' => true, 'scheme' => true, 'httpPort' => true, 'httpsPort' => true];
@@ -182,7 +187,7 @@ final readonly class SearchAccess
                 $this->router->setContext($original);
             }
         }
-        if (($attributes['_controller'] ?? null) === self::REDIRECT_CONTROLLER) {
+        if (in_array($attributes['_controller'] ?? null, self::REDIRECT_CONTROLLERS, true)) {
             $attributes = array_diff_key($attributes, self::REDIRECT_PARAMETERS);
         }
         $route      = $attributes['_route'] ?? null;

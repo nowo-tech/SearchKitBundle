@@ -115,6 +115,9 @@ final class AccessTest extends TestCase
             $reference = $access->referenceFor($url, 'pages');
             self::assertSame(['folder', ['id' => '7']], [$reference?->route, $reference?->routeParameters]);
         }
+        foreach (['old', 'new'] as $name) {
+            self::assertSame(['id' => '7'], $access->referenceFor('/' . $name . '-redirect/7', 'pages')?->routeParameters, $name);
+        }
         self::assertSame(['path' => 'a'], $access->referenceFor('/files/a/', 'pages')?->routeParameters);
         self::assertSame([], $access->referenceFor('/files/a', 'pages')?->routeParameters, 'never the path of the redirect under the name of the parameter');
     }
