@@ -12,6 +12,7 @@ use Nowo\SearchKitBundle\Contract\SearchProviderInterface;
 use Nowo\SearchKitBundle\Contract\SearchReferenceResolverInterface;
 use Nowo\SearchKitBundle\Contract\SearchScopeResolverInterface;
 use Nowo\SearchKitBundle\Contract\SearchSynonymProviderInterface;
+use Nowo\SearchKitBundle\Controller\ActionsController;
 use Nowo\SearchKitBundle\Controller\FilterValuesController;
 use Nowo\SearchKitBundle\Controller\RecentController;
 use Nowo\SearchKitBundle\Controller\ResultsController;
@@ -19,6 +20,7 @@ use Nowo\SearchKitBundle\Controller\SearchController;
 use Nowo\SearchKitBundle\DependencyInjection\NowoSearchKitExtension;
 use Nowo\SearchKitBundle\Form\SearchFieldType;
 use Nowo\SearchKitBundle\Http\EndpointGuard;
+use Nowo\SearchKitBundle\Http\SearchRequestContext;
 use Nowo\SearchKitBundle\Icon\SearchIcons;
 use Nowo\SearchKitBundle\Scope\NullScopeResolver;
 use Nowo\SearchKitBundle\Search\Access\SearchAccess;
@@ -146,6 +148,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(EndpointGuard::class)
         ->args([service('security.helper'), param('nowo_search_kit.role'), service('limiter.' . NowoSearchKitExtension::LIMITER)->nullOnInvalid()]);
 
+    $services->set(SearchRequestContext::class)
+        ->args([service(SearchAccess::class)]);
+
     // Routes stay opt-in (REQ-SF-004 rule 7): not autoconfigured, so the #[Route] class never gets the
     // `routing.controller` tag and a host `routing.controllers` import does not mount it without the prefix.
     $services->set(SearchController::class)
@@ -174,6 +179,12 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$max', param('nowo_search_kit.recent.max'))
         ->arg('$csrf', service('security.csrf.token_manager')->nullOnInvalid());
 
+    $services->set(ActionsController::class)
+        ->public()
+        ->autoconfigure(false)
+        ->tag('controller.service_arguments')
+        ->arg('$emptyQuery', param('nowo_search_kit.actions.empty_query'));
+
     $services->set(FilterValuesController::class)
         ->public()
         ->autoconfigure(false)
@@ -197,5 +208,7 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$contextScopes', service(SearchContextScopeResolverInterface::class))
         ->arg('$actions', service(ActionCollector::class))
         ->arg('$csrf', service('security.csrf.token_manager')->nullOnInvalid())
-        ->arg('$features', param('nowo_search_kit.features'));
+        ->arg('$features', param('nowo_search_kit.features'))
+        ->arg('$emptyQuery', param('nowo_search_kit.actions.empty_query'))
+        ->arg('$resultsPage', param('nowo_search_kit.results_page'));
 };

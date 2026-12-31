@@ -29,7 +29,7 @@ final class Fixtures
     /**
      * A router with the test routes (`page`, `settings`, `issue`, `tab`, `post_only`).
      */
-    public static function router(string $method = 'GET'): Router
+    public static function router(string $method = 'GET', string $baseUrl = ''): Router
     {
         $routes = new RouteCollection();
         $routes->add('page', new Route('/page'));
@@ -39,7 +39,20 @@ final class Fixtures
         $routes->add('post_only', new Route('/post-only', [], [], [], '', [], ['POST']));
         $routes->add('defaults', new Route('/defaults', ['_controller' => 'x', 'flag' => true, 'list' => ['a']]));
 
-        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, [], new RequestContext('', $method));
+        $routes->add('folder', new Route('/folders/{id}/'));
+        $routes->add('file', new Route('/files/{path}/'));
+        // What the router answers for a path without its trailing slash, by Symfony version (before 8.2, from 8.2).
+        foreach (['old' => 'Symfony\\Bundle\\FrameworkBundle', 'new' => 'Symfony\\Component\\Routing'] as $name => $namespace) {
+            $routes->add($name . '_redirect', new Route('/' . $name . '-redirect/{id}', ['_controller' => $namespace . '\\Controller\\RedirectController::urlRedirectAction', 'path' => '/x/', 'permanent' => true, 'scheme' => null, 'httpPort' => 80, 'httpsPort' => 443]));
+        }
+        // The matcher of FrameworkBundle; 8.2 moved it to the Routing component.
+        $matcher = 'Symfony\\Component\\Routing\\Matcher\\RedirectableCompiledUrlMatcher';
+        $matcher = class_exists($matcher) ? $matcher : 'Symfony\\Bundle\\FrameworkBundle\\Routing\\RedirectableCompiledUrlMatcher';
+        // Its path starts like a base URL: /app/app/settings/x is this route under the base /app.
+        $routes->add('nested', new Route('/app/settings/{section}'));
+        $routes->add('any', new Route('/{rest}/any', [], ['rest' => '.*']));
+
+        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, ['matcher_class' => $matcher], new RequestContext($baseUrl, $method));
     }
 
     /**

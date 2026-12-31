@@ -6,10 +6,12 @@ namespace Nowo\SearchKitBundle\Twig;
 
 use Nowo\SearchKitBundle\Contract\SearchContextScopeResolverInterface;
 use Nowo\SearchKitBundle\Contract\SearchScopeResolverInterface;
+use Nowo\SearchKitBundle\Controller\ActionsController;
 use Nowo\SearchKitBundle\Controller\FilterValuesController;
 use Nowo\SearchKitBundle\Controller\RecentController;
 use Nowo\SearchKitBundle\Controller\ResultsController;
 use Nowo\SearchKitBundle\Controller\SearchController;
+use Nowo\SearchKitBundle\DependencyInjection\Configuration;
 use Nowo\SearchKitBundle\Form\SearchFieldType;
 use Nowo\SearchKitBundle\Icon\SearchIcons;
 use Nowo\SearchKitBundle\Model\SearchContext;
@@ -24,6 +26,7 @@ use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -34,6 +37,8 @@ use Twig\TwigFunction;
 
 use function is_array;
 use function is_string;
+
+use const PHP_URL_QUERY;
 
 /**
  * Twig functions of the header partial (`@NowoSearchKitBundle/search.html.twig`):
@@ -47,6 +52,9 @@ use function is_string;
  * 1.8.0: the empty-query list comes from the SearchActionProviderInterface services (context-aware, access-checked)
  * when there are any, the `quick_actions` otherwise; the configuration gains `actionPrefix`, `filters`, `results` and
  * the recents revalidation keys **only when those features are on**, so a 1.7 host renders the same attribute.
+ *
+ * 1.14.0 (`actions.empty_query`): in lazy mode the configuration carries `actionsUrl` instead of the provider rows, so
+ * a page runs no action provider and no access checker; the rows of the host template stay inline.
  *
  * Stateless (no per-request caches): safe in FrankenPHP worker mode.
  *
@@ -65,6 +73,8 @@ final class SearchKitExtension extends AbstractExtension
      * @param ActionCollector|null $actions Provider actions / quick actions (1.8.0; the bundle always wires it)
      * @param CsrfTokenManagerInterface|null $csrf Token of the recents revalidation (1.8.0)
      * @param array{action_prefix?: string, filter_keys?: list<string>, results?: bool, revalidate?: bool} $features 1.8.0 switches
+     * @param string $emptyQuery `actions.empty_query` (1.14.0; Configuration::EMPTY_QUERY_*)
+     * @param array{enabled?: bool, no_js_form?: bool} $resultsPage `results_page` (1.14.0: the form of the field)
      * @param array{role: string, min_length: int, min_length_exempt_patterns?: list<string>, max_length: int, debounce_ms: int, keyboard_shortcuts: bool, recent: array{enabled: bool, max: int, storage_key: string}, quick_actions: list<array{label: string, translation_domain: string|null, route: string|null, route_parameters: array<string, scalar>, url: string|null, kind: string, role: string|null}>, assets: array{stylesheet: bool, script: bool, popover_stylesheet?: false|string|null}} $settings Bundle configuration
      */
     public function __construct(
@@ -82,6 +92,8 @@ final class SearchKitExtension extends AbstractExtension
         private readonly ?ActionCollector $actions = null,
         private readonly ?CsrfTokenManagerInterface $csrf = null,
         private readonly array $features = [],
+        private readonly string $emptyQuery = Configuration::EMPTY_QUERY_EAGER,
+        private readonly array $resultsPage = [],
     ) {
     }
 
@@ -119,15 +131,16 @@ final class SearchKitExtension extends AbstractExtension
         // (keyed hash: the identifier itself never reaches the browser).
         $storageKey = $settings['recent']['storage_key'] . '.' . substr(hash_hmac('sha256', $user instanceof UserInterface ? $user->getUserIdentifier() : '', $this->secret), 0, 16);
 
-        $scope  = $this->scope();
-        $config = [
+        $scope      = $this->scope();
+        $actionsUrl = $this->actionsUrl();
+        $config     = [
             'url'        => $this->urls->generate(SearchController::ROUTE),
             'minLength'  => $settings['min_length'],
             'maxLength'  => $settings['max_length'],
             'debounceMs' => $settings['debounce_ms'],
             'shortcuts'  => $settings['keyboard_shortcuts'],
             'scope'      => $scope,
-            'actions'    => [...$this->hostActions($actions), ...$this->emptyQueryActions($user, $scope)],
+            'actions'    => [...$this->hostActions($actions), ...($actionsUrl === null ? $this->emptyQueryActions($user, $scope) : [])],
             'recent'     => [
                 'enabled'    => $settings['recent']['enabled'],
                 'max'        => $settings['recent']['max'],
@@ -137,6 +150,9 @@ final class SearchKitExtension extends AbstractExtension
             'popoverCss' => $this->popoverCss($settings['assets']),
             'labels'     => $this->labels(),
         ];
+        if ($actionsUrl !== null) {
+            $config['actionsUrl'] = $actionsUrl;
+        }
         // Absent, not empty: the rendered attribute stays byte-identical for a host that does not use the option.
         $exemptPatterns = $settings['min_length_exempt_patterns'] ?? [];
         if ($exemptPatterns !== []) {
@@ -144,6 +160,30 @@ final class SearchKitExtension extends AbstractExtension
         }
 
         return $this->features($config);
+    }
+
+    /**
+     * The endpoint of the provider actions in lazy mode, or null when they are rendered with the page: eager mode, no
+     * provider, or (auto only) a host that does not import the route or whose endpoint would answer in another locale.
+     */
+    private function actionsUrl(): ?string
+    {
+        if ($this->emptyQuery === Configuration::EMPTY_QUERY_EAGER || !$this->actions instanceof ActionCollector || !$this->actions->hasProviders()) {
+            return null;
+        }
+        if ($this->emptyQuery === Configuration::EMPTY_QUERY_LAZY) {
+            return $this->urls->generate(ActionsController::ROUTE);
+        }
+        $locale = $this->requestStack->getMainRequest()?->attributes->get('_locale');
+        try {
+            $url = $this->urls->generate(ActionsController::ROUTE, is_string($locale) && $locale !== '' ? ['_locale' => $locale] : []);
+        } catch (RouteNotFoundException) {
+            return null;
+        }
+        // The generator adds a parameter the route does not know to the query string: the endpoint would not read it.
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $unknown);
+
+        return isset($unknown['_locale']) ? null : $url;
     }
 
     /**
@@ -243,11 +283,19 @@ final class SearchKitExtension extends AbstractExtension
     /**
      * A fresh view of the search field (a view renders once).
      *
+     * With `results_page.no_js_form` (1.14.0) the view has the results page as its `action`, which makes the template
+     * wrap the field in a GET form, and a hidden child `scope` on a scoped page.
+     *
      * @return FormView The form view (child `q`)
      */
     public function form(): FormView
     {
-        return $this->forms->create(SearchFieldType::class)->createView();
+        $options = [];
+        if (($this->resultsPage['enabled'] ?? false) && ($this->resultsPage['no_js_form'] ?? false)) {
+            $options = ['action' => $this->urls->generate(ResultsController::ROUTE), 'scope' => $this->scope()['id'] ?? null];
+        }
+
+        return $this->forms->create(SearchFieldType::class, null, $options)->createView();
     }
 
     /**

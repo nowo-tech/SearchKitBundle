@@ -13,8 +13,11 @@ use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
 use Throwable;
 
+use function array_diff_key;
+use function in_array;
 use function is_scalar;
 use function is_string;
+use function strlen;
 
 /**
  * Asks the SearchAccessCheckerInterface services (1.8.0). **Deny by default**: allowed only when one checker says true
@@ -29,6 +32,16 @@ use function is_string;
  */
 final readonly class SearchAccess
 {
+    /** Set by the router when a path only misses (or has) the trailing slash of its route. */
+    private const array REDIRECT_CONTROLLERS = [
+        'Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction',
+        // Symfony 8.2 and later.
+        'Symfony\\Component\\Routing\\Controller\\RedirectController::urlRedirectAction',
+    ];
+
+    /** Arguments of that controller, not parameters of the route. */
+    private const array REDIRECT_PARAMETERS = ['path' => true, 'permanent' => true, 'scheme' => true, 'httpPort' => true, 'httpsPort' => true];
+
     /**
      * @param iterable<SearchAccessCheckerInterface> $checkers Tagged checkers
      * @param RouterInterface|null $router Matches URLs to routes (null: no URL can be matched, so none is allowed)
@@ -127,6 +140,25 @@ final readonly class SearchAccess
     }
 
     /**
+     * The path of a same-site URL inside the application: without the query string, the fragment and the base URL of
+     * the current request (`/app`, `/index.php`), which is what the routes are matched against.
+     *
+     * @param string $url A same-site URL, as the router generates it or as the browser shows it
+     *
+     * @return string The path; a URL that does not start with the base URL keeps its own
+     */
+    public function appPath(string $url): string
+    {
+        $path = (string) strtok($url, '?#');
+        $base = $this->router?->getContext()->getBaseUrl() ?? '';
+        if ($base === '' || !str_starts_with($path . '/', $base . '/')) {
+            return $path;
+        }
+
+        return $path === $base ? '/' : substr($path, strlen($base));
+    }
+
+    /**
      * @return array{0: string, 1: array<string, scalar|null>}|null
      */
     private function match(string $url): ?array
@@ -134,7 +166,10 @@ final readonly class SearchAccess
         if (!$this->router instanceof RouterInterface) {
             return null;
         }
-        $path     = (string) strtok($url, '?#');
+        $path = $this->appPath($url);
+        if (str_starts_with($path, '//')) {
+            return null;
+        }
         $original = $this->router->getContext();
         $swap     = $original->getMethod() !== 'GET';
         if ($swap) {
@@ -151,6 +186,9 @@ final readonly class SearchAccess
                 // @igor-ignore - Restores the request's own context (same object as before the call)
                 $this->router->setContext($original);
             }
+        }
+        if (in_array($attributes['_controller'] ?? null, self::REDIRECT_CONTROLLERS, true)) {
+            $attributes = array_diff_key($attributes, self::REDIRECT_PARAMETERS);
         }
         $route      = $attributes['_route'] ?? null;
         $parameters = [];

@@ -8,6 +8,7 @@ use Nowo\SearchKitBundle\Contract\SearchEngineInterface;
 use Nowo\SearchKitBundle\Model\SearchGroup;
 use Nowo\SearchKitBundle\Model\SearchItem;
 use Nowo\SearchKitBundle\Tests\Support\Ddd\DddHostKernel;
+use Nowo\SearchKitBundle\Tests\Support\Ddd\NoopServicesResetter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -21,8 +22,8 @@ use function is_array;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * DDD / hexagonal host (REQ-ARCH-001) in FrankenPHP worker mode without reset (REQ-RUNTIME-002): one kernel, no
- * services resetter, alice and bob in alternation. The host implements only the 1.7 ports; every answer holds only
+ * DDD / hexagonal host (REQ-ARCH-001) in FrankenPHP worker mode without reset (REQ-RUNTIME-002): one kernel, a
+ * services resetter that does nothing, alice and bob in alternation. The host implements only the 1.7 ports; every answer holds only
  * that user's projects and scope, and memory stays flat.
  */
 final class DddHostSearchKernelTest extends TestCase
@@ -47,7 +48,7 @@ final class DddHostSearchKernelTest extends TestCase
         $this->kernel->boot();
         $container = $this->kernel->getContainer()->get('test.service_container');
         assert($container instanceof ContainerInterface);
-        self::assertFalse($container->has('services_resetter'), 'no reset between requests');
+        self::assertInstanceOf(NoopServicesResetter::class, $container->get('services_resetter'), 'no reset between requests');
         $client = $container->get('test.client');
         assert($client instanceof KernelBrowser);
         $client->disableReboot();

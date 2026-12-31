@@ -178,18 +178,16 @@ jobs:
         if: env.HEAVY == 'true'
         run: |
           chmod +x .scripts/retry.sh
-          composer require \
-            "symfony/config:^${{ matrix.symfony }}" \
-            "symfony/dependency-injection:^${{ matrix.symfony }}" \
-            "symfony/framework-bundle:^${{ matrix.symfony }}" \
-            "symfony/http-kernel:^${{ matrix.symfony }}" \
-            --no-interaction --no-update
-          composer require --dev \
-            "symfony/asset:^${{ matrix.symfony }}" \
-            "symfony/twig-bundle:^${{ matrix.symfony }}" \
-            "symfony/yaml:^${{ matrix.symfony }}" \
-            --no-interaction --no-update
+          # The minor of the cell exactly ("^8.1" would install 8.2), for every framework component of composer.json
+          # (contracts and UX have their own numbering).
+          pin() {
+            jq -r --arg section "$1" --arg minor '${{ matrix.symfony }}.*' \
+              '(.[$section] // {}) | keys[] | select(startswith("symfony/")) | select(test("-contracts$|/ux-") | not) | "\(.):\($minor)"' composer.json
+          }
+          composer require $(pin require) --no-interaction --no-update
+          composer require --dev $(pin require-dev) --no-interaction --no-update
           ./.scripts/retry.sh -- composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress
+          composer show symfony/framework-bundle | grep '^versions' | grep -F ' v${{ matrix.symfony }}.'
       - name: Composer audit (Critical/High)
         if: env.HEAVY == 'true'
         run: composer audit --locked

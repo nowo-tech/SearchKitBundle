@@ -121,7 +121,9 @@
 | `src/Controller/ResultsController.php` | US-240-06 | FR-240-RESULTS-001 |
 | `src/Controller/RecentController.php` | US-240-07 | FR-240-RECENT-001 |
 | `src/Controller/FilterValuesController.php` | US-240-03 | FR-240-FILTER-002 |
+| `src/Controller/ActionsController.php` | US-240-02 | FR-240-ACTIONS-002 |
 | `src/Http/EndpointGuard.php` | US-240-03, US-240-06, US-240-07 | FR-240-RECENT-001, FR-240-FILTER-002 |
+| `src/Http/SearchRequestContext.php` | US-240-02 | FR-240-CONTEXT-001, FR-240-ACTIONS-002 |
 
 ## Twig, markup & theme
 

@@ -41,6 +41,42 @@ This guide lists the changes integrators must apply when upgrading between versi
 
 ## Unreleased
 
+```bash
+composer update nowo-tech/search-kit-bundle
+php bin/console assets:install
+```
+
+**Nothing changes unless you opt in**: `actions.empty_query` is `eager`, so the page is the one of 1.13, with or without
+action providers. The new route `GET {prefix}/actions` (`nowo_search_kit_actions`) comes with the bundle's route import
+and answers 404 until then; check that no route of yours has that path.
+
+Only for an application under a base path (`/app/`, `/index.php/`): actions, recents and access-checked rows whose URL
+the router generates are now listed, only those that your access checker allows.
+
+**Optional: compute the actions on demand.** With `SearchActionProviderInterface` services, one line stops every page
+from running them:
+
+```yaml
+nowo_search_kit:
+    actions:
+        empty_query: auto   # or lazy
+```
+
+Check first (details in [USAGE](USAGE.md#turn-it-on)):
+
+- **Locale only in the page's path** (`/{_locale}/…`): import the bundle routes with it too
+  (`prefix: /{_locale}/search`). Without it `auto` stays eager on those pages, and `lazy` gives the actions in the default
+  locale.
+- **Actions made from the current page:** your `SearchAccessCheckerInterface` must return `true` for that page's route.
+  When it abstains (`null`) or refuses, the provider gets an empty context.
+- **Rate limit:** each load takes one token of the limit of the searches (`rate_limit`, 30 per 10 seconds by default).
+- **Your own JavaScript or tests** that read the provider rows in `data-nowo-search-config`: they are not there any more;
+  `actionsUrl` is. Rebuild your assets if you bundle the TypeScript sources.
+
+**Optional:** `results_page.no_js_form: true` (needs `results_page.enabled`) wraps the field in a GET form to the results
+page. Do not turn it on when the search box is rendered inside another `<form>` (HTML does not allow nested forms). An
+override that redefines `nowo_search_field` stays inside the new block `nowo_search_form`.
+
 ## To 1.13.2
 
 From **1.13.1**:

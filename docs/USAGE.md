@@ -432,6 +432,71 @@ results (matching label or keywords), the only group of a query starting with `>
 shown while the query is empty (the static `quick_actions` stay the fallback when no provider exists). `SearchContext`
 holds the page the box is on (the browser sends its path as `from`).
 
+#### When the actions are computed (1.14.0)
+
+By default (`actions.empty_query: eager`) every page runs your action providers and carries their rows. If they are slow,
+opt in to compute them on demand: the first time somebody hovers, focuses or opens the box, the script asks
+`GET {prefix}/actions?scope=&from=` once and adds the rows to the empty list.
+
+##### Turn it on
+
+```yaml
+nowo_search_kit:
+    actions:
+        empty_query: auto
+```
+
+| Value | A page | Use it when |
+| --- | --- | --- |
+| `eager` (default) | runs the providers | they are cheap |
+| `auto` | runs none, except when the endpoint cannot answer for it: route not imported, or a page whose locale is a route parameter (`_locale`) that the actions URL does not carry | you want it on demand, never in another language |
+| `lazy` | never runs them | you know the endpoint fits every page; without the route it is an error |
+
+Check before you turn it on:
+
+- **Locale in the path.** When pages are `/{_locale}/…`, import the bundle routes with the locale too, or `auto` changes
+  nothing there and `lazy` lists the actions in the default locale:
+
+  ```yaml
+  # config/routes/nowo_search_kit.yaml
+  nowo_search_kit:
+      resource: '@NowoSearchKitBundle/Resources/config/routes.php'
+      prefix: /{_locale}/search
+      trailing_slash_on_root: false
+  ```
+
+  One prefix per locale (`prefix: { en: /search, es: /buscar }`) works as well. A locale kept in the session, the user or
+  the host name needs nothing.
+- **A checker that abstains.** An action made from the current page is listed only when your
+  `SearchAccessCheckerInterface` returns `true` for that page's route; `null` counts as no.
+- **The quota is shared with the search**: one token of `rate_limit` per page where somebody approaches the box.
+
+What to expect:
+
+- The field opens, takes the focus and accepts text at once; the request never delays them. Once a text is long enough
+  to search, a late answer changes nothing on screen.
+- The rows are added **after** the ones already listed: nothing moves under the pointer, and the focus and the active
+  option stay. With `recent.revalidate` they appear together with the recents, which go above them.
+- A screen reader hears *Searching…* when the box opens before its actions, then the number of rows. The list is
+  `aria-busy` in between.
+- After a failure (network, 401, 429 …) the box works without those rows and asks again the next time it opens. One
+  console warning tells the developer, except on a page with the quiet switch or when the person is leaving the page.
+- The rows are kept by that page only, for that scope: removing the scope chip asks again. The server caches nothing:
+  every request runs the providers and the access checkers. As with the eager list, an action whose permission is
+  withdrawn while the page is open stays listed there until the next page; its target page must refuse it.
+
+**Your providers get another context.** It is built from the actions request, as for the `>` queries since 1.8. The page
+is a client claim: check access before you print anything read from it or from the scope.
+
+| | eager | on demand |
+| --- | --- | --- |
+| Path, route, parameters | the request being rendered | the path the browser sends (`from`), matched as a GET route |
+| Page the access checkers refuse, or abstain on | given | empty context |
+| Page reached by POST only, or that matches no GET route | given | empty context |
+| Route parameters that start with `_` (`_locale`, `_format`) | given | absent |
+| Locale (`$context->locale` and the translator) | the one of the page | the one of the actions request |
+| Scope | resolved by your scope resolver | the id the browser sends: **untrusted**, as in a search |
+
 ### Typed filters
 
 ```yaml
@@ -586,8 +651,9 @@ the cache.
 
 The search input is a Symfony Form and a **FormKit Type** (`SearchFieldType`, `#[FormKitConfig('search_kit')]`, block prefix `nowo_search`, child `q`; profile `nowo_form_kit.profiles.search_kit`, see [CONFIGURATION](CONFIGURATION.md#formkit-profile)), never a hand-written
 control: the template renders it with the `{% for child in form %}{% if not child.rendered %}…{% endif %}{% endfor %}`
-child loop (REQ-TWIG-003 / REQ-TWIG-005). Style it through the FormKit profile or the UiKit theme slots. It is never submitted — the browser
-module reads it and calls the read-only GET endpoint — so it has no `<form>` wrapper and no CSRF token. Overrides of
+child loop (REQ-TWIG-003 / REQ-TWIG-005). Style it through the FormKit profile or the UiKit theme slots. It is not submitted — the browser
+module reads it and calls the read-only GET endpoint — so it has no CSRF token and, by default, no `<form>` wrapper
+(`results_page.no_js_form` adds a GET form to the results page, for browsers without JavaScript). Overrides of
 `search.html.twig` must keep the form widget and never reintroduce raw `<form>` / `<input>` / `<textarea>` / `<select>`
 tags; `make check-no-raw-html-form` fails on them in the bundle and demo templates.
 
@@ -763,8 +829,9 @@ Statuses: 200 (also for an inaccessible scope: no groups), 401 `{"error": "unaut
 
 1.8.0 adds, only when they apply: `filters` (the typed filters recognised, `[{key, value, negated, token}]`),
 `actionsOnly: true` (a `>` query) and a row `shortcut`. The optional `from` parameter (the path of the page the box is
-on) gives the action providers their context. Two more JSON endpoints share the same guard (signed-in, `role`, rate
-limit, no-store): `GET {prefix}/filters?key=&q=&scope=` → `{values: [{value, label}]}` (404 without `filters.keys`) and
+on) gives the action providers their context. Three more JSON endpoints share the same guard (signed-in, `role`, rate
+limit, no-store): `GET {prefix}/actions?scope=&from=` → `{actions: [{title, subtitle, url, kind, shortcut?}]}` (1.14.0; 404
+with `actions.empty_query: eager`, the default, or without action providers), `GET {prefix}/filters?key=&q=&scope=` → `{values: [{value, label}]}` (404 without `filters.keys`) and
 `POST {prefix}/recent` with `X-CSRF-Token` and `{refs: [{url, kind}]}` → `{items: [...]}` (404 without
 `recent.revalidate`; 403 `{"error": "csrf"}`).
 
@@ -774,7 +841,7 @@ PHP classes `Nowo\SearchKitBundle\…`, config root `nowo_search_kit`, route `no
 `@NowoSearchKitBundle`, Twig functions `nowo_search_kit_*`, translation domain `NowoSearchKitBundle`, CSS classes
 `nowo-search__*` and tokens `--nowo-search-*`, DOM hooks `data-part` / `data-nowo-search-*`, browser global
 `NowoSearch`, events `nowo-search:*`, provider tag `nowo_search_kit.provider`, rate limiter `nowo_search_kit`. 1.8.0: routes
-`nowo_search_kit_results`, `nowo_search_kit_recent`, `nowo_search_kit_filter_values`; tags
+`nowo_search_kit_results`, `nowo_search_kit_recent`, `nowo_search_kit_filter_values` (1.14.0: `nowo_search_kit_actions`); tags
 `nowo_search_kit.{access_checker,page_source,action_provider,filter_values,synonym_provider,reference_resolver}`.
 
 ## Browser console

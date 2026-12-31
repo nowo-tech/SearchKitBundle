@@ -237,6 +237,7 @@ when the service is missing), `false` turns it off.
 | `access.filter_all_rows` | `false` | Every provider row needs the access checkers (deny by default) before it is counted, ranked or sent. With no checker every row is dropped. A **safety net, not a substitute** for filtering in the provider's query: a page or a group that comes back short while more rows follow reveals how many hidden rows matched ([SECURITY](SECURITY.md#anti-leak-model-180)). |
 | `actions.prefix` | `>` | Actions-only prefix. Up to 3 symbols; `''` turns it off (a `>` query is then an ordinary query). |
 | `actions.in_results` | `true` | Provider actions matching a normal query come first. Without action providers nothing changes. |
+| `actions.empty_query` | `eager` | 1.14.0, **opt-in**: when the provider actions of the **empty** box are computed. `eager`: while every page renders, as in 1.13. `lazy`: on the first hover, focus or open, with one request per page (`GET {prefix}/actions`); a page runs no action provider and no access checker for them. `auto` (recommended to opt in): lazy, but eager when the actions route is not imported, and on a page whose locale comes from its route (`_locale`) while the actions URL does not carry it. Without action providers the three render the same page (the `quick_actions` always come with it). One line turns it on, `actions: { empty_query: auto }`; check first the locale, the access checker and the shared rate limit: [USAGE](USAGE.md#turn-it-on). |
 | `filters.keys` | `[]` | Typed filter keys (`[a-z][a-z0-9_-]{0,31}`). `type` is handled by the engine. |
 | `filters.max` / `filters.values_limit` | `5` / `10` | Filters per query; autocomplete values per call. |
 | `matching.fuzzy` | `false` | Typo tolerance in `SearchQuery::matches()` / `score()` (typed text only). |
@@ -245,6 +246,7 @@ when the service is missing), `false` turns it off.
 | `synonyms.locales` / `max_terms` | 7 / `24` | Locales asked after the UI locale; alternatives per query. |
 | `ranking.recency_weight` / `recency_half_life_days` | `0.25` / `30` | Boost of a row by its `date`. Only rows with a `score` or a `date` are sorted. |
 | `results_page.*` | off | The results page (`{prefix}/results`): template, layout, rows per group / page, top results, last page. |
+| `results_page.no_js_form` | `false` | 1.14.0, with the results page on: the search field sits in a GET form to it (block `nowo_search_form`), shown unfolded when the browser runs no script. Not for a box rendered inside another form. |
 | `recent.revalidate` | `false` | References only + `POST {prefix}/recent` (CSRF, rate limit) on every display. Needs an access checker and resolvers, otherwise the recents stay empty. |
 | `menu_pages.keywords` / `keywords_translation_domain` | `{}` / `messages` | Keywords of menu entries by route name (`getRouteName()`); plain keywords with a null domain. **At most 32 keywords per entry** (its `getSearchKeywords()` and the route map together); extra ones are ignored. |
 | `menu_pages.check_access` | `false` | Ask the access checkers per menu entry too. |

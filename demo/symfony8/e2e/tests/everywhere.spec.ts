@@ -20,6 +20,40 @@ async function openSearch(page: Page) {
 }
 
 test.describe('search everywhere (spec 240)', () => {
+  test('the empty box loads its actions when it opens, once, without delaying the keyboard', async ({ page }) => {
+    await signIn(page, 'bob');
+    await page.goto('/en/projects/shop');
+    const requests: string[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/search/actions*', async (route) => {
+      requests.push(route.request().url());
+      await held;
+      await route.continue();
+    });
+    const config = await page.getByTestId('nowo-search').getAttribute('data-nowo-search-config');
+    // The row of the host template comes with the page; the ones of the provider do not.
+    expect(JSON.parse(config ?? '{}')).toMatchObject({ actions: [{ title: 'Home' }], actionsUrl: '/en/search/actions' });
+
+    await page.keyboard.press('Control+k');
+    const field = page.getByTestId('nowo-search').getByRole('combobox');
+    await expect(field).toBeFocused();
+    await field.pressSequentially('s');
+    await expect(field).toHaveValue('s');
+    await field.press('Backspace');
+
+    release();
+    const actions = page.getByTestId('nowo-search-popover').locator('[data-group="actions"]');
+    await expect(actions.getByRole('option', { name: /Open security settings/ })).toBeVisible();
+    await expect(actions.getByRole('option', { name: /Manage users/ })).toHaveCount(0);
+    await expect(field).toBeFocused();
+    await field.press('Escape');
+    await page.keyboard.press('Control+k');
+    await expect(actions.getByRole('option').first()).toBeVisible();
+    expect(requests).toHaveLength(1);
+    expect(new URL(requests[0] ?? '').searchParams.get('from')).toBe('/en/projects/shop');
+  });
+
   test('">" lists only the actions the viewer may open', async ({ page }) => {
     await signIn(page, 'alice');
     const field = await openSearch(page);

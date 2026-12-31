@@ -47,7 +47,7 @@ final class DemoControllerTest extends WebTestCase
         $client->submit($form);
         self::assertResponseRedirects();
         $client->followRedirect();
-        self::assertSelectorTextContains('[data-testid="demo-masthead"]', 'bob');
+        self::assertSelectorTextContains('[data-testid="demo-platform"]', 'bob');
         self::assertSelectorExists('[data-nowo-search-config]');
         self::assertSelectorExists('input[name="q"][role="combobox"]');
         self::assertSelectorExists('template[data-nowo-search-icon="projects"]');
@@ -57,24 +57,24 @@ final class DemoControllerTest extends WebTestCase
     {
         $client = static::createClient();
         $client->loginUser(new InMemoryUser('bob', 'password', ['ROLE_USER']));
-        $client->request('GET', '/search?q=platform');
+        $client->request('GET', '/en/search?q=platform');
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->searchGroups($client->getResponse()->getContent()));
         // 1.8.0: the Billing settings page is admin-only (DemoAccessChecker): bob never gets it, not even counted.
-        $client->request('GET', '/search?q=invoice');
+        $client->request('GET', '/en/search?q=invoice');
         self::assertNotContains('pages', array_column($this->searchGroups($client->getResponse()->getContent()), 'key'));
 
-        $client->request('GET', '/search?q=shop&scope=billing');
+        $client->request('GET', '/en/search?q=shop&scope=billing');
         self::assertSame([], $this->searchGroups($client->getResponse()->getContent()), 'a forbidden scope yields nothing, never 403');
 
         $client->loginUser(new InMemoryUser('alice', 'password', ['ROLE_ADMIN']));
-        $client->request('GET', '/search?q=billing%20service');
+        $client->request('GET', '/en/search?q=billing%20service');
         $groups = $this->searchGroups($client->getResponse()->getContent());
         self::assertSame('projects', $groups[0]['key']);
         self::assertSame('Billing service', $groups[0]['items'][0]['title']);
         self::assertStringContainsString('<svg', (string) $groups[0]['items'][0]['icon']);
 
-        $client->request('GET', '/search?q=alice');
+        $client->request('GET', '/en/search?q=alice');
         self::assertSame('users', $this->searchGroups($client->getResponse()->getContent())[0]['key']);
     }
 
@@ -82,17 +82,35 @@ final class DemoControllerTest extends WebTestCase
     {
         $client = static::createClient();
         $client->loginUser(new InMemoryUser('bob', 'password', ['ROLE_USER']));
-        $client->request('GET', '/search?q=contrase%C3%B1a');
+        $client->request('GET', '/en/search?q=contrase%C3%B1a');
         $pages = array_values(array_filter($this->searchGroups($client->getResponse()->getContent()), static fn (array $g): bool => $g['key'] === 'pages'));
         self::assertSame('/en/settings/security', $pages[0]['items'][0]['url'] ?? null);
 
-        $client->request('GET', '/search?q=%3E');
+        $client->request('GET', '/en/search?q=%3E');
         self::assertSame(['Open security settings', 'Read the documentation'], array_column($this->searchGroups($client->getResponse()->getContent())[0]['items'], 'title'));
 
-        $client->request('GET', '/search/results?q=checkout');
+        $client->request('GET', '/en/search/results?q=checkout');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('[data-testid="nowo-search-results-tabs"]', 'Issues (2)');
         self::assertSelectorTextNotContains('[data-testid="nowo-search-results"]', 'webhook');
+    }
+
+    public function testTheActionsOfTheEmptyBoxComeOnDemandInTheLanguageOfThePage(): void
+    {
+        $client = static::createClient();
+        $client->loginUser(new InMemoryUser('bob', 'password', ['ROLE_USER']));
+        foreach (['en' => ['Home', 'Open security settings'], 'es' => ['Inicio', null]] as $locale => [$home, $first]) {
+            $crawler = $client->request('GET', '/' . $locale . '/projects/shop');
+            $config  = json_decode((string) $crawler->filter('[data-nowo-search-config]')->attr('data-nowo-search-config'), true, 512, \JSON_THROW_ON_ERROR);
+            self::assertSame([$home], array_column($config['actions'], 'title'), 'only the row of the template');
+            self::assertSame('/' . $locale . '/search/actions', $config['actionsUrl']);
+
+            $client->request('GET', $config['actionsUrl'] . '?from=/' . $locale . '/projects/shop');
+            $rows = json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR)['actions'];
+            self::assertCount(3, $rows);
+            self::assertSame('/' . $locale . '/settings/security', $rows[0]['url']);
+            self::assertSame($first ?? $rows[0]['title'], $rows[0]['title']);
+        }
     }
 
     public function testProjectPagesAndScope(): void

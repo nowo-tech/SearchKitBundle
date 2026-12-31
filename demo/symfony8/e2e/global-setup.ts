@@ -34,7 +34,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     await page.getByLabel('Password').fill('password');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL(/\/en$/, { timeout: 30_000 });
-    await page.request.get('/search?q=shop');
+    await page.request.get('/en/search?q=shop');
     await page.goto('/en/projects/shop');
   } catch {
     // Warming is best effort: the tests report real failures.

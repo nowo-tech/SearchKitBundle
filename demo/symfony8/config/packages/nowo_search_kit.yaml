@@ -32,3 +32,7 @@ nowo_search_kit:
         per_page: 3
     recent:
         revalidate: true
+    actions:
+        # 1.14.0, opt-in: the provider actions are asked for when the box is approached or opened. `auto` and not `lazy`:
+        # a page whose locale the actions URL does not carry then keeps its rows instead of getting them in English.
+        empty_query: auto

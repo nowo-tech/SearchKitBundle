@@ -1,6 +1,7 @@
 import { CLOSING_ATTR, closeWithEffect, finishClosing } from './motion';
 import { appendHighlighted, isMac } from './highlight';
 import { compileExemptPatterns, isMinLengthExempt } from './min-length';
+import { createBundleLogger, isQuiet } from './logger';
 import { completeFilter, parseFilterTokens, pendingFilter, removeFilterToken } from './filters';
 import type { PendingFilter } from './filters';
 import { readRecent, readRecentRefs, rememberRecent, rememberRecentRef, writeRecent, writeRecentRefs } from './recent';
@@ -10,6 +11,11 @@ import type { SearchConfig, SearchGroup, SearchItem, SearchOptions, SearchState 
 
 /** Group keys rendered from the config (not from the endpoint): their rows use the kind `<template>` icons. */
 const LOCAL_GROUPS = new Set(['recent', 'actions', 'filter-values']);
+
+const log = createBundleLogger('search-kit');
+// The one warning of this module (the actions could not be loaded) is for the host's developer: on without a debug
+// switch, silent on a page that asked for a quiet console.
+log.setDebug(true);
 
 /** Detail of the cancelable `nowo-search:navigate` event (cancel it to navigate yourself, e.g. with Turbo). */
 export interface NavigateDetail {
@@ -29,6 +35,10 @@ export interface NavigateDetail {
  * to remove) and `key:` suggests visible values; "See all results" ends the list when the results page is on; with
  * `recent.revalidateUrl` the recents are stored as references (URL + kind) and re-checked by the server every time the
  * box opens (nothing is shown until the server answered).
+ *
+ * 1.14.0: with `actionsUrl` (lazy mode) the actions of the empty query are not in the configuration: one request per
+ * page, on the first hover / focus / open, brings them. The box never waits for it, and a failure is asked again the
+ * next time it opens.
  *
  * Events on the root: `nowo-search:state` (`{state}`: idle / open / loading — hook a morphing icon on it) and the
  * cancelable `nowo-search:navigate` (`{url, newTab}`).
@@ -53,6 +63,16 @@ export class GlobalSearch {
   /** Revalidated recents of the current opening (null: not answered yet). */
   private recentRows: SearchItem[] | null = null;
   private recentRequest: AbortController | null = null;
+  /** Lazy actions (`actionsUrl`): the rows, null until the server answered. */
+  private actionRows: SearchItem[] | null = null;
+  private actionsRequest: AbortController | null = null;
+  /** Page and scope of the last request: another one is made only when they change, or to retry a failure. */
+  private actionsKey: string | null = null;
+  private actionsFailed = false;
+  /** The list on screen is the idle one (recents and actions), not results. */
+  private idleShown = false;
+  /** "Loading" was announced for the idle list: announce the outcome too. */
+  private announceIdle = false;
   private readonly listeners: Array<[EventTarget, string, EventListener]> = [];
 
   /**
@@ -120,6 +140,8 @@ export class GlobalSearch {
     this.cancel();
     this.recentRequest?.abort();
     this.recentRequest = null;
+    this.actionsRequest?.abort();
+    this.actionsRequest = null;
     this.listeners.forEach(([target, type, listener]) => target.removeEventListener(type, listener));
     this.listeners.length = 0;
   }
@@ -128,6 +150,7 @@ export class GlobalSearch {
   open(): void {
     this.preload();
     if (!this.isOpen) {
+      this.loadActions(true);
       this.root.classList.add('is-open');
       this.toggle.setAttribute('aria-expanded', 'true');
       this.setState('open');
@@ -167,11 +190,18 @@ export class GlobalSearch {
       this.scope.hidden = true;
     }
     this.input.focus();
+    this.loadActions();
     this.refresh();
   }
 
-  /** Injects the lazy dropdown stylesheet once. */
+  /** What the box needs before it opens: the dropdown stylesheet and, in lazy mode, the actions (once each). */
   preload(): void {
+    this.loadActions();
+    this.loadStyles();
+  }
+
+  /** Injects the lazy dropdown stylesheet once. */
+  private loadStyles(): void {
     if (this.stylesLoaded) {
       return;
     }
@@ -207,13 +237,18 @@ export class GlobalSearch {
     this.searchText();
   }
 
-  /** The normal path of refresh(): idle list or results. */
-  private searchText(): void {
-    const query = this.input.value.trim();
+  /** Whether a text is too short to search: the box lists recents and actions for it. */
+  private isIdleQuery(query: string): boolean {
     const prefix = this.config.actionPrefix ?? '';
     const actionsOnly = prefix !== '' && query.startsWith(prefix);
     const hasFilters = this.config.filters ? parseFilterTokens(query, this.config.filters.keys).length > 0 : false;
-    if (!actionsOnly && !hasFilters && query.length < this.config.minLength && !isMinLengthExempt(query, this.exemptPatterns)) {
+    return !actionsOnly && !hasFilters && query.length < this.config.minLength && !isMinLengthExempt(query, this.exemptPatterns);
+  }
+
+  /** The normal path of refresh(): idle list or results. */
+  private searchText(): void {
+    const query = this.input.value.trim();
+    if (this.isIdleQuery(query)) {
       this.cancel();
       this.renderIdle(query);
       return;
@@ -358,7 +393,7 @@ export class GlobalSearch {
 
   private setLoading(loading: boolean): void {
     this.setState(loading ? 'loading' : this.isOpen ? 'open' : 'idle');
-    this.results.setAttribute('aria-busy', loading ? 'true' : 'false');
+    this.results.setAttribute('aria-busy', loading || (this.idleShown && this.awaitsActions()) ? 'true' : 'false');
   }
 
   /** Sets `data-state` and announces it (every call is a real transition, plus the initial one after mount). */
@@ -378,12 +413,155 @@ export class GlobalSearch {
     if (recent.length > 0) {
       groups.push({ key: 'recent', label: this.config.labels.recent, total: recent.length, items: recent });
     }
-    const actions = this.config.actions.filter((action) => isSafeUrl(action.url));
+    const waiting = this.awaitsActions();
+    const actions = [...this.config.actions.filter((action) => isSafeUrl(action.url)), ...(waiting ? [] : (this.actionRows ?? []))];
     if (actions.length > 0) {
       groups.push({ key: 'actions', label: this.config.labels.actions, total: actions.length, items: actions });
     }
     this.renderList(groups, '');
+    this.idleShown = true;
     this.status.textContent = query.length > 0 ? this.config.labels.minChars : '';
+    if (this.config.actionsUrl) {
+      this.results.setAttribute('aria-busy', waiting ? 'true' : 'false');
+      this.announceIdleState(query, waiting);
+    }
+    this.syncPopover();
+  }
+
+  /**
+   * Lazy mode, empty text only: "loading" when the box is open before its actions, then how many rows there are. A box
+   * that already has them says nothing more than in eager mode.
+   */
+  private announceIdleState(query: string, waiting: boolean): void {
+    if (query !== '' || !this.isOpen) {
+      return;
+    }
+    if (waiting) {
+      this.status.textContent = this.config.labels.loading;
+      this.announceIdle = true;
+      return;
+    }
+    const count = this.options().length;
+    this.status.textContent = this.announceIdle && this.actionRows !== null && count > 0 ? this.config.labels.results.replace('__COUNT__', () => String(count)) : '';
+    this.announceIdle = false;
+  }
+
+  /**
+   * Whether the idle list still waits for its lazy actions. They also wait for the revalidated recents, which go above
+   * them: rows shown first would move under the pointer.
+   */
+  private awaitsActions(): boolean {
+    return this.actionsRequest !== null || (this.recentRequest !== null && (this.actionRows?.length ?? 0) > 0);
+  }
+
+  /**
+   * Lazy mode: asks the server for the provider actions of this page and scope, once.
+   *
+   * @param retry Ask again after a failure (when the box opens; not on every hover)
+   */
+  private loadActions(retry = false): void {
+    const actionsUrl = this.config.actionsUrl;
+    const key = `${window.location.pathname}\n${this.scopeId}`;
+    if (!actionsUrl || (key === this.actionsKey && !(retry && this.actionsFailed))) {
+      return;
+    }
+    this.actionsRequest?.abort();
+    const request = new AbortController();
+    const stale = (this.actionRows?.length ?? 0) > 0;
+    this.actionsRequest = request;
+    this.actionsKey = key;
+    this.actionsFailed = false;
+    this.actionRows = null;
+    if (stale && this.isOpen && this.idleShown) {
+      this.renderIdle(this.input.value.trim());
+    }
+    // A navigation cancels the request: that failure is not worth a warning. Bound only while the request is pending,
+    // so the page stays eligible for the back/forward cache.
+    let leaving = false;
+    const leave = (): void => {
+      leaving = true;
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('beforeunload', leave);
+    void this.fetchActions(actionsUrl, request.signal)
+      .then(
+        (rows) => ({ rows, error: null as unknown }),
+        (error: unknown) => ({ rows: null, error }),
+      )
+      .then(({ rows, error }) => {
+        window.removeEventListener('pagehide', leave);
+        window.removeEventListener('beforeunload', leave);
+        // Replaced by a newer request (scope, page) or stopped: this answer is stale.
+        if (this.actionsRequest !== request) {
+          return;
+        }
+        this.actionsRequest = null;
+        this.actionRows = rows;
+        this.actionsFailed = rows === null;
+        if (rows === null && !leaving && !isQuiet()) {
+          log.warn('The search actions could not be loaded; asked again when the box opens.', error instanceof Error ? error.message : '');
+        }
+        this.showActions();
+      });
+  }
+
+  /** The rows of the actions endpoint; rejects on any answer that is not one. */
+  private async fetchActions(actionsUrl: string, signal: AbortSignal): Promise<SearchItem[]> {
+    const url = new URL(actionsUrl, window.location.origin);
+    // The path only: a query string may hold data the server does not need.
+    url.searchParams.set('from', window.location.pathname);
+    if (this.scopeId !== '') {
+      url.searchParams.set('scope', this.scopeId);
+    }
+    const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = (await response.json()) as { actions?: Array<Partial<SearchItem> | null> } | null;
+    if (!Array.isArray(data?.actions)) {
+      throw new Error('unexpected answer');
+    }
+    const rows: SearchItem[] = [];
+    for (const row of data.actions) {
+      if (row && typeof row.title === 'string' && typeof row.url === 'string' && isSafeUrl(row.url)) {
+        rows.push({
+          title: row.title,
+          subtitle: typeof row.subtitle === 'string' ? row.subtitle : '',
+          url: row.url,
+          kind: typeof row.kind === 'string' ? row.kind : 'action',
+          shortcut: typeof row.shortcut === 'string' ? row.shortcut : undefined,
+        });
+      }
+    }
+    return rows;
+  }
+
+  /**
+   * The lazy actions settled: adds them at the end of the idle list on screen. The rows already there keep their nodes,
+   * so nothing moves under the pointer and the active option stays. A typed text wins: its results are never touched.
+   */
+  private showActions(): void {
+    const query = this.input.value.trim();
+    const typing = this.config.filters ? pendingFilter(this.input.value, this.config.filters.keys) !== null : false;
+    if (!this.isOpen || !this.idleShown || this.request !== null || typing || !this.isIdleQuery(query) || this.awaitsActions()) {
+      return;
+    }
+    const rows = this.actionRows ?? [];
+    if (rows.length > 0) {
+      const index = this.options().length;
+      const section = this.results.querySelector<HTMLElement>('[data-group="actions"]');
+      if (section) {
+        section.append(...rows.map((row, i) => this.option(row, 'actions', '', index + i)));
+      } else {
+        this.results.append(this.groupSection({ key: 'actions', label: this.config.labels.actions, total: rows.length, items: rows }, '', index));
+      }
+      this.input.setAttribute('aria-expanded', 'true');
+      if (this.active === -1) {
+        this.highlight(0, false);
+      }
+    }
+    this.results.setAttribute('aria-busy', 'false');
+    this.announceIdleState(query, false);
     this.syncPopover();
   }
 
@@ -429,34 +607,12 @@ export class GlobalSearch {
 
   private renderList(groups: SearchGroup[], query: string): void {
     this.results.replaceChildren();
+    this.idleShown = false;
     this.active = -1;
     let index = 0;
     for (const group of groups) {
-      const key = group.key.replace(/[^a-z0-9_-]/gi, '');
-      const section = document.createElement('div');
-      section.className = 'nowo-search__group';
-      section.setAttribute('role', 'group');
-      section.dataset.group = key;
-      const heading = document.createElement('div');
-      heading.className = 'nowo-search__group-label';
-      heading.id = `${this.idPrefix}-group-${key}`;
-      heading.textContent = group.label;
-      section.setAttribute('aria-labelledby', heading.id);
-      if (key === 'recent') {
-        const clear = document.createElement('button');
-        clear.type = 'button';
-        clear.className = 'nowo-search__group-action';
-        clear.dataset.nowoSearchClearRecent = '';
-        clear.textContent = this.config.labels.clearRecent;
-        heading.append(clear);
-      }
-      section.append(heading);
-      for (const item of group.items.filter((row) => isSafeUrl(row.url))) {
-        section.append(this.option(item, key, query, index++));
-      }
-      if (group.more && isSafeUrl(group.more.url)) {
-        section.append(this.option({ title: group.more.label, subtitle: '', url: group.more.url, kind: 'action' }, key, '', index++, true));
-      }
+      const section = this.groupSection(group, query, index);
+      index += section.querySelectorAll('[role="option"]').length;
       this.results.append(section);
     }
     const hasOptions = index > 0;
@@ -465,6 +621,36 @@ export class GlobalSearch {
     if (hasOptions) {
       this.highlight(0, false);
     }
+  }
+
+  /** One titled group; its options are numbered from `index`. */
+  private groupSection(group: SearchGroup, query: string, index: number): HTMLElement {
+    const key = group.key.replace(/[^a-z0-9_-]/gi, '');
+    const section = document.createElement('div');
+    section.className = 'nowo-search__group';
+    section.setAttribute('role', 'group');
+    section.dataset.group = key;
+    const heading = document.createElement('div');
+    heading.className = 'nowo-search__group-label';
+    heading.id = `${this.idPrefix}-group-${key}`;
+    heading.textContent = group.label;
+    section.setAttribute('aria-labelledby', heading.id);
+    if (key === 'recent') {
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'nowo-search__group-action';
+      clear.dataset.nowoSearchClearRecent = '';
+      clear.textContent = this.config.labels.clearRecent;
+      heading.append(clear);
+    }
+    section.append(heading);
+    for (const item of group.items.filter((row) => isSafeUrl(row.url))) {
+      section.append(this.option(item, key, query, index++));
+    }
+    if (group.more && isSafeUrl(group.more.url)) {
+      section.append(this.option({ title: group.more.label, subtitle: '', url: group.more.url, kind: 'action' }, key, '', index, true));
+    }
+    return section;
   }
 
   private option(item: SearchItem, groupKey: string, query: string, index: number, more = false): HTMLAnchorElement {

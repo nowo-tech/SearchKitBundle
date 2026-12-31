@@ -13,8 +13,16 @@ use Nowo\SearchKitBundle\Model\SearchContext;
  */
 final class HostActions implements SearchActionProviderInterface
 {
+    /** Calls of actions(), read by the lazy-mode tests. */
+    public int $calls = 0;
+
+    /** Context of the last call. */
+    public ?SearchContext $context = null;
+
     public function actions(SearchContext $context, ?string $scope): iterable
     {
+        ++$this->calls;
+        $this->context = $context;
         yield new SearchAction('New issue', '/issues/new', ['create', 'ticket', 'nueva incidencia'], 'tabler:bug', 'n i');
         yield new SearchAction('Admin console', '/admin', ['secret-admin-keyword']);
         yield new SearchAction('Read the docs', 'https://example.com/docs', ['help']);
